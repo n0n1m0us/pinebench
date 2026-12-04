@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinebench</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,300;125,800&family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one scroll-driven scene. A tall track with a sticky full-screen stage; scroll progress drives the camera
+     from outside the mountain, into the cave mouth, through the tunnel, and into the light, where the screen fills
+     with glyphs until it is white. Single committed look: night ink that ends in white. */
+  :root {
+    --night: #05060a; --bone: #e8ecf5; --dim: #9aa3b8; --hud: #8fb0ffa6; --glow: #4d7dff; --paper: #f6f7fb; --ink: #0b0c10;
+    --wide: "Archivo", ui-sans-serif, system-ui, sans-serif; --sans: "Geist", ui-sans-serif, system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--night); color: var(--bone); font: 16px/1.55 var(--sans); }
+  .track { position: relative; height: 820vh; }
+  .stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(#0000 0 2px, #0000002e 2px 3px); opacity: var(--scan, 1); }
+
+  .stage canvas.fx { z-index: 4; pointer-events: none; }
+  .c { opacity: 0; transition: opacity .3s; } .c.on { opacity: 1; } .w { white-space: nowrap; }
+  .layer { position: absolute; z-index: 2; opacity: 0; transition: opacity .5s; pointer-events: none; }
+  .layer.on { opacity: 1; pointer-events: auto; }
+  .hero { left: max(16px, 6%); top: 50%; transform: translateY(-50%); width: min(520px, calc(100% - 32px)); display: grid; gap: 20px; }
+  .q { font: 500 12px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #8fb0ffcc; }
+  h1, h2 { margin: 0; font: 800 clamp(30px, 5vw, 64px)/1 var(--wide); font-stretch: 125%; text-transform: uppercase; letter-spacing: -.01em; text-wrap: balance; }
+  h1 i, h2 i { font-style: normal; font-weight: 300; }
+  .hero p { margin: 0; color: #c9d0de; font-size: clamp(15px, 1.5vw, 18px); text-wrap: pretty; }
+  .hero h1, .hero p, .hero .q { text-shadow: 0 0 18px var(--night), 0 0 6px var(--night); }
+  .caption { left: 50%; bottom: 12vh; transform: translateX(-50%); width: min(640px, calc(100% - 32px)); text-align: center; display: grid; gap: 10px; }
+  .caption b { font: 800 clamp(19px, 2.5vw, 32px)/1.15 var(--wide); font-stretch: 125%; text-transform: uppercase; text-shadow: 0 0 20px var(--night); }
+  .caption > span { font: 500 12px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: #8fb0ffcc; }
+  /* a pocket of night behind the caption, so it stays legible while the glyph flood fills the screen */
+  .caption::before { content: ""; position: absolute; z-index: -1; inset: -56px -96px; background: radial-gradient(closest-side, #05060ae6 45%, #05060a00); pointer-events: none; }
+  .final { inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; text-align: center; color: var(--ink); padding: 0 16px; }
+  .final h2 { color: var(--ink); font-size: clamp(28px, 4.4vw, 60px); }
+  .final p { margin: 0; color: #2a2e38; max-width: 500px; font-size: clamp(15px, 1.6vw, 19px); }
+  /* dot-art candles (art/candles.html, built with the ascii-art skill) behind the end copy; a paper pocket keeps the copy legible over the dust */
+  .final .art { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border: 0; pointer-events: none; }
+  .final::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(900px, 100%); height: 520px; transform: translate(-50%, -50%); background: radial-gradient(closest-side, #f6f7fbf2 55%, #f6f7fb00); pointer-events: none; }
+  /* HUD button (after 21st.dev "HUD Button"): chamfered 1px frame, lift + inner glow on hover, label decodes on hover */
+  .cta { --c: #8fb0ff; --fill: #0a1124; --cut: 11px; position: relative; isolation: isolate; justify-self: start; display: inline-flex; align-items: center; gap: 14px;
+    padding: 15px 22px 15px 20px; color: #dbe5ff; text-decoration: none; font: 500 12px var(--mono); letter-spacing: .16em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--c) 70%, transparent);
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    transition: transform .3s cubic-bezier(.2, .9, .3, 1.3), background .3s; }
+  .cta::before { content: ""; position: absolute; inset: 1px; z-index: -1; clip-path: inherit; transition: background .3s;
+    background: radial-gradient(120% 140% at 0% 100%, #4d7dff33, #0000 60%), var(--fill); }
+  .cta .arr { display: inline-block; transition: transform .3s cubic-bezier(.2, .9, .3, 1.3); }
+  .cta:hover, .cta:focus-visible { transform: translateY(-2px); background: var(--c); outline: none; }
+  .cta:hover::before, .cta:focus-visible::before { background: radial-gradient(120% 160% at 0% 100%, #4d7dff66, #0000 65%), radial-gradient(80% 120% at 100% 0%, #8fb0ff2e, #0000 60%), var(--fill); }
+  .cta:hover .arr, .cta:focus-visible .arr { transform: translateX(4px); }
+  .cta:active { transform: translateY(0) scale(.98); }
+  .final .cta { --c: #0b0c10; --fill: #0b0c10; justify-self: center; color: var(--paper); }
+  .final .cta::before { background: var(--fill); }
+  .final .cta:hover::before, .final .cta:focus-visible::before { background: radial-gradient(120% 160% at 0% 100%, #4d7dff55, #0000 65%), var(--fill); }
+  .final .cta:hover, .final .cta:focus-visible { background: #4d7dff; }
+  /* flying button (React Bits): its floor sits near the bottom of the end screen; the box reaches up for the smoke and lets the craft rise in from below */
+  .final .fly.flying-button { position: absolute; inset: 0 0 8vh; width: auto; height: auto; min-height: 0; overflow: visible; font: 500 14px var(--sans); }
+  .hint { left: 50%; bottom: 28px; transform: translateX(-50%); font: 500 10px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); display: grid; justify-items: center; gap: 8px; }
+  .hint i { width: 1px; height: 28px; background: linear-gradient(var(--dim), #0000); animation: drip 1.8s ease-in-out infinite; }
+  @keyframes drip { 0% { transform: scaleY(0); transform-origin: top } 50% { transform: scaleY(1); transform-origin: top } 100% { transform: scaleY(0); transform-origin: bottom } }
+
+  .hud { position: absolute; z-index: 3; inset: 14px; pointer-events: none; font: 500 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--hud);
+    --b: linear-gradient(var(--hud), var(--hud)); transition: color .6s;
+    background: var(--b) top left / 16px 1px, var(--b) top left / 1px 16px, var(--b) top right / 16px 1px, var(--b) top right / 1px 16px,
+                var(--b) bottom left / 16px 1px, var(--b) bottom left / 1px 16px, var(--b) bottom right / 16px 1px, var(--b) bottom right / 1px 16px;
+    background-repeat: no-repeat; }
+  /* ascii wordmark, same block font and RGB-split glitch as the Informed Club logo, in this page's blue */
+  .logo { position: absolute; top: 0; left: 0; margin: 0; padding: 10px 12px; font: 600 9px/1.1 Menlo, "DejaVu Sans Mono", ui-monospace, monospace; letter-spacing: 0; text-transform: none;
+    white-space: pre; color: #c9d6ff; text-shadow: 0 0 18px #4d7dff88, 0 0 36px #4d7dff33; animation: lgBase 7s steps(1, end) infinite; transition: color .6s; }
+  .logo::before, .logo::after { content: attr(data-text); position: absolute; left: 12px; top: 10px; white-space: pre; text-shadow: none; pointer-events: none; opacity: 0; }
+  .logo::before { color: #ff2f4d; animation: lgR 7s steps(1, end) infinite; }
+  .logo::after { color: #27e6ff; animation: lgC 7s steps(1, end) infinite; }
+  .stage.light .logo { color: var(--ink); text-shadow: none; }
+  @keyframes lgBase { 0%, 90%, 100% { transform: translate3d(0,0,0) } 91% { transform: translate3d(-2px,0,0) } 92.5% { transform: translate3d(2px,0,0) } 94% { transform: translate3d(-1px,0,0) } 95.5% { transform: translate3d(1px,0,0) } 97% { transform: translate3d(0,0,0) } }
+  @keyframes lgR { 0%, 90%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } 91% { opacity: .9; clip-path: inset(6% 0 66% 0); transform: translate3d(-4px,-1px,0) } 92.5% { opacity: .75; clip-path: inset(55% 0 20% 0); transform: translate3d(5px,1px,0) } 94% { opacity: .85; clip-path: inset(28% 0 45% 0); transform: translate3d(-6px,0,0) } 95.5% { opacity: .6; clip-path: inset(70% 0 6% 0); transform: translate3d(3px,-1px,0) } 97% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } }
+  @keyframes lgC { 0%, 90%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } 91% { opacity: .8; clip-path: inset(48% 0 28% 0); transform: translate3d(4px,1px,0) } 92.5% { opacity: .7; clip-path: inset(12% 0 60% 0); transform: translate3d(-5px,-1px,0) } 94% { opacity: .8; clip-path: inset(64% 0 12% 0); transform: translate3d(6px,0,0) } 95.5% { opacity: .55; clip-path: inset(22% 0 52% 0); transform: translate3d(-3px,1px,0) } 97% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } }
+  .hud > span { position: absolute; padding: 8px 12px; white-space: nowrap; }
+  .hud .tl { top: 0; left: 0; } .hud .tr { top: 0; right: 0; } .hud .bl { bottom: 0; left: 0; } .hud .br { bottom: 0; right: 0; }
+  .stage.light .hud { --hud: #0b0c1099; }
+  @media (max-width: 700px) { .hud .tr { display: none; } .hero { top: 9vh; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hint i { animation: none; } .layer { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="track" id="track">
+  <div class="stage" id="stage">
+    <canvas aria-hidden="true"></canvas>
+    <canvas class="fx" aria-hidden="true"></canvas>
+    <div class="hud" aria-hidden="true"><pre class="logo" role="img" aria-label="Pinebench" data-text="░█▀▀▄░░▐▌░░█▀▀▄░█▀▀░█▀▀▄░█▀▀░█▀▀▄░▒█▀▀▄░█░░█░
+░█▄▄▀░▐██▌░█░▒█░█▀▀░█▀▀▄░█▀▀░█░▒█░▒█░░░░█▀▀█░
+░▀░░░░▝▜▛▘░▀░░▀░▀▀▀░▀▀▀▀░▀▀▀░▀░░▀░▒█▄▄▀░▀░░▀░">░█▀▀▄░░▐▌░░█▀▀▄░█▀▀░█▀▀▄░█▀▀░█▀▀▄░▒█▀▀▄░█░░█░
+░█▄▄▀░▐██▌░█░▒█░█▀▀░█▀▀▄░█▀▀░█░▒█░▒█░░░░█▀▀█░
+░▀░░░░▝▜▛▘░▀░░▀░▀▀▀░▀▀▀▀░▀▀▀░▀░░▀░▒█▄▄▀░▀░░▀░</pre><span class="tr" data-v="clock"></span><span class="bl" data-v="depth"></span><span class="br" data-v="grid"></span></div>
+
+    <div class="layer hero on" data-from="0" data-to=".14">
+      <span class="q">For the patient student</span>
+      <h1>One model. <i>Five years.</i></h1>
+      <p>Before you risk a dollar, see how your setup behaved through every session, every expansion and every quiet week of the last five years. Pinebench replays your Pine model minute by minute, on your own machine.</p>
+      <a class="cta" href="/app" aria-label="Prove your model"><span class="t" aria-hidden="true">Prove your model</span><span class="arr" aria-hidden="true">→</span></a>
+    </div>
+    <div class="layer hint on" data-from="0" data-to=".06"><span>Scroll</span><i></i></div>
+    <div class="layer caption" data-from=".19" data-to=".43"><span>The cave</span><b>A good month proves nothing. It is light on the wall, not the source.</b></div>
+    <div class="layer caption" data-from=".49" data-to=".69"><span>The tunnel</span><b>Drawdowns, losing streaks, the years it didn't work. This is where conviction is built.</b></div>
+    <div class="layer caption" data-from=".74" data-to=".92"><span>The light</span><b>Clarity isn't a feeling. It's a sample size.</b></div>
+    <div class="layer final" id="end" data-from=".965" data-to="1.1">
+      <iframe class="art" title="" aria-hidden="true" tabindex="-1"></iframe>
+      <h2>Now you <i>see it.</i></h2>
+      <p>Every sweep, every fill, every drawdown. Know your model before the market tests it for you.</p>
+      <div class="fly" id="fly"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/flying-button.js"></script>
+<script type="module">   // a module so the scene build can await: it yields to the browser instead of freezing the page
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let slice = performance.now();
+const breathe = async () => {      // hand the main thread back every ~12 ms while the scene builds, so scroll and paint keep going
+  if (performance.now() - slice < 12) return;
+  await new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = res; c.port2.postMessage(0); });
+  slice = performance.now();
+};
+const stage = document.getElementById('stage'), track = document.getElementById('track'), canvas = stage.querySelector('canvas');
+const BASE = -30, M = { mx: 22, H: 58, w: 25 }, HOLE = { x: 22, y: 1, rx: 5.6, ry: 6.4, len: 72 };
+
+// ---------- noise ----------
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, o = 5) { let s = 0, a = .5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= .5; } return s; }
+
+// ---------- ASCII pipeline; `fill` floods cells with glyphs and finally turns the screen white ----------
+function atlas(chars) {
+  const s = 40, c = document.createElement('canvas'); c.width = s * chars.length; c.height = s;
+  const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, s);
+  x.fillStyle = '#fff'; x.font = `500 ${s * .8}px "Geist Mono", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [...chars].forEach((ch, i) => x.fillText(ch, i * s + s / 2, s / 2 + 1));
+  const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
+}
+const FRAG = `
+uniform sampler2D tScene, tAtlas; uniform float n, cell, fill; uniform vec2 grid; uniform vec3 bg, fg;
+void main() {
+  vec2 c = floor(gl_FragCoord.xy / cell), f = fract(gl_FragCoord.xy / cell);
+  vec3 s = texture2D(tScene, (c + .5) / grid).rgb;
+  float mx = max(s.r, max(s.g, s.b)), sat = mx - min(s.r, min(s.g, s.b));
+  float l = max(dot(s, vec3(.299, .587, .114)), mx * .8);
+  vec3 ink = mix(fg, s / max(mx, .001) * .9, smoothstep(.12, .3, sat));
+  float h = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+  float on = clamp((fill * 1.25 - h) / .2, 0., 1.);
+  l = max(l, on * (.35 + .65 * fill));
+  ink = mix(ink, vec3(1.), on * fill);
+  float g = texture2D(tAtlas, vec2((floor(clamp(l * 1.2, 0., .999) * n) + f.x) / n, f.y)).r;
+  vec3 back = mix(bg, vec3(.965, .97, .985), smoothstep(.86, 1., fill));
+  vec3 glyph = mix(ink, vec3(.78, .8, .86), smoothstep(.9, 1., fill));
+  gl_FragColor = vec4(mix(back, glyph, g * (1. - smoothstep(.97, 1., fill) * .7)), 1.);
+}`;
+
+// ---------- scene ----------
+const S = new THREE.Scene(); S.background = new THREE.Color(0); S.fog = new THREE.Fog(0, 190, 520);   // distance haze
+const BLACK = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide });
+const LIGHT = new THREE.Vector3(-.55, .6, .58).normalize();
+function lines(pos, col) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true })); S.add(l); return l;
+}
+
+// stars
+{ const p = []; for (let i = 0; i < 360; i++) p.push((Math.random() - .5) * 1400, -20 + Math.random() * 520, -560 - Math.random() * 80);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  S.add(new THREE.Points(g, new THREE.PointsMaterial({ fog: false, color: 0x7d869c, size: 2 }))); }
+
+// ---------- the mountain: a real 3D heightfield (warped peaks + ridged multifractal + a cliff), drawn as a topographic sketch ----------
+function ridged(x, z) {           // sharp crests and carved valleys
+  let s = 0, w = 1, f = 1, a = .5;
+  for (let i = 0; i < 6; i++) { let n = 1 - Math.abs(2 * vnoise(x * f + i * 13.1, z * f + i * 7.7) - 1); n *= n * w; s += n * a; w = Math.min(1, n * 2.2); f *= 2.07; a *= .52; }
+  return s;
+}
+const cliffEdge = x => 2 + (fbm(x * .03 + 4, 1.7, 4) - .5) * 26;
+const WATER = BASE - 1.5, lakeK = (x, z) => 1 - sm0(.75, 1.05, Math.hypot((x - 10) / 90, (z - 42) / 34) + (fbm(x * .04 + 3, z * .04 + 8) - .5) * .4);
+function H(x, z) {
+  const wx = x + (fbm(x * .012, z * .012) - .5) * 46, wz = z + (fbm(x * .012 + 7, z * .012 + 3) - .5) * 46;
+  const d1 = Math.hypot((wx - 20) / 38, (wz + 46) / 46), d2 = Math.hypot((wx + 46) / 30, (wz + 104) / 26), d3 = Math.hypot((wx - 84) / 26, (wz + 80) / 24);
+  const mass = 62 * Math.exp(-d1 * d1 * 1.1) + 34 * Math.exp(-d2 * d2 * 1.4) + 28 * Math.exp(-d3 * d3 * 1.5);
+  const rm = ridged(x * .028, z * .028);
+  const cl = cliffEdge(x), cliff = 1 - sm0(cl - 9, cl + 5, z + (fbm(x * .1, z * .1) - .5) * 6);
+  // a ragged rock band up the slope that the cave opens into
+  const band = 12 * (1 - sm0(9, 20, Math.abs(x - 22) + (fbm(z * .1, x * .05) - .5) * 12)) * sm0(-19, -27, z + (fbm(x * .15, 3) - .5) * 5);
+  // foreground foothills, kept lower along the corridor the camera flies through
+  const roll = Math.max(0, fbm(x * .022 + 21, z * .022 + 5) - .38), hills = (90 * roll * roll + 3 * ridged(x * .06, z * .06)) * sm0(12, 45, z) * (1 - .45 * sm0(100, 180, z)) * (.3 + .7 * sm0(8, 40, Math.abs(x - 14)));   // low rolling foothills, flattening toward the viewer
+  return BASE + (mass * (.5 + .65 * rm) + rm * 7) * cliff + band + hills * (1 - lakeK(x, z)) - 8 * lakeK(x, z) + (fbm(x * .05 + 40, z * .05) - .5) * 3;
+}
+function sm0(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+
+// tunnel shape (needed before the terrain so the mouth can be cut out of it)
+HOLE.y = 6; HOLE.len = 60;
+const GX0 = -200, GX1 = 230, GZ0 = -175, GZ1 = 190, GS = 1;
+let mouthZ = GZ1; for (let z = GZ1; z > GZ0; z -= .25) if (H(HOLE.x, z) >= HOLE.y + HOLE.ry * .25) { mouthZ = z; break; }
+const MOUTH = new THREE.Vector3(HOLE.x, HOLE.y, mouthZ), RINGS = 80, F0 = -.14;
+const zs = MOUTH.z;
+const sm = sm0;
+const bend = f => sm(0, .1, f) * (1 - sm(.92, 1, f));
+const C = f => new THREE.Vector3(
+  HOLE.x + (fbm(f * 3.4 + 2, 5.5, 4) - .5) * 30 * bend(f),
+  HOLE.y + (fbm(f * 2.7 + 9, 1.3, 4) - .5) * 12 * bend(f) - 1.5 * f * bend(f),
+  MOUTH.z - f * HOLE.len);
+const girth = f => .6 + .62 * fbm(f * 4.6 + 3, 4.4, 4) ** 1.25;
+const twist = f => (fbm(f * 2.2 + 7, .5, 3) - .5) * 1.6;
+const squash = f => .78 + .45 * fbm(f * 3.1 + 1, 8, 3);
+const ringR = (a, f) => 1 + (fbm(Math.cos(a) * 1.5 + f * 7 + 11, Math.sin(a) * 1.5 + f * 5 + 3, 5) - .5) * .75;
+const wallPt = (f, a, k) => {
+  const c = C(f), r = k * girth(f), t = twist(f), ex = Math.cos(a) * HOLE.rx * r, ey = Math.sin(a) * HOLE.ry * r * squash(f);
+  return [c.x + ex * Math.cos(t) - ey * Math.sin(t), c.y + ex * Math.sin(t) + ey * Math.cos(t), c.z];
+};
+function inTube(x, y, z) {
+  const f = (MOUTH.z - z) / HOLE.len; if (f < F0 - .02 || f > 1) return false;
+  const c = C(f), t = twist(f), dx = x - c.x, dy = y - c.y, lx = dx * Math.cos(t) + dy * Math.sin(t), ly = -dx * Math.sin(t) + dy * Math.cos(t);
+  const g = girth(f), a = Math.atan2(ly / (HOLE.ry * squash(f)), lx / HOLE.rx), k = ringR(a, f) * 1.04 * g;
+  return (lx / (HOLE.rx * k)) ** 2 + (ly / (HOLE.ry * squash(f) * k)) ** 2 < 1;
+}
+
+// terrain: a lit surface. Light and shadow carve the form; valleys sink darker, ridges catch light, snow holds on high gentle ground.
+const NXg = Math.round((GX1 - GX0) / GS) + 1, NZg = Math.round((GZ1 - GZ0) / GS) + 1, HG = new Float32Array(NXg * NZg);
+for (let j = 0; j < NZg; j++) { for (let i = 0; i < NXg; i++) HG[j * NXg + i] = H(GX0 + i * GS, GZ0 + j * GS); await breathe(); }
+{
+  const blur = (src, R) => {        // separable box blur: the local "average ground" used for cavity
+    const a = new Float32Array(src.length), b = new Float32Array(src.length);
+    for (let j = 0; j < NZg; j++) for (let i = 0; i < NXg; i++) { let s = 0, n = 0; for (let d = -R; d <= R; d++) { const ii = i + d; if (ii >= 0 && ii < NXg) { s += src[j * NXg + ii]; n++; } } a[j * NXg + i] = s / n; }
+    for (let j = 0; j < NZg; j++) for (let i = 0; i < NXg; i++) { let s = 0, n = 0; for (let d = -R; d <= R; d++) { const jj = j + d; if (jj >= 0 && jj < NZg) { s += a[jj * NXg + i]; n++; } } b[j * NXg + i] = s / n; }
+    return b;
+  };
+  const AVG = blur(HG, 5);
+  const pos = new Float32Array(NXg * NZg * 3), col = new Float32Array(NXg * NZg * 3), idx = [], n = new THREE.Vector3();
+  for (let j = 0; j < NZg; j++) for (let i = 0; i < NXg; i++) {
+    const k = j * NXg + i, x = GX0 + i * GS, z = GZ0 + j * GS, h = HG[k];
+    const hx = (HG[j * NXg + Math.min(NXg - 1, i + 1)] - HG[j * NXg + Math.max(0, i - 1)]) / (2 * GS);
+    const hz = (HG[Math.min(NZg - 1, j + 1) * NXg + i] - HG[Math.max(0, j - 1) * NXg + i]) / (2 * GS);
+    const dif = Math.max(0, n.set(-hx, 1, -hz).normalize().dot(LIGHT)), slope = Math.hypot(hx, hz);
+    const cav = Math.max(-1, Math.min(1, (h - AVG[k]) / 5));
+    const rock = .7 + .6 * fbm(x * .22, h * .7 + z * .05, 3);                 // faint banding, like bedded rock
+    const rise = sm0(BASE + 1, BASE + 16, h);                                    // the valley floor stays dim
+    let v = (.04 + .5 * dif ** 1.3) * rock * (.7 + .5 * cav) * (.5 + .5 * rise);
+    const snow = sm0(BASE + 46, BASE + 60, h + (fbm(x * .08, z * .08) - .5) * 16) * (1 - sm0(.6, 1.4, slope));
+    v += (.25 + .45 * dif - v) * snow;
+    pos.set([x, h, z], k * 3); col.set([v * .9, v * .94, v], k * 3);
+    if (i === NXg - 1) await breathe();
+  }
+  const keep = (A, B, Cc) => { const cx = (pos[A * 3] + pos[B * 3] + pos[Cc * 3]) / 3, cy = (pos[A * 3 + 1] + pos[B * 3 + 1] + pos[Cc * 3 + 1]) / 3, cz = (pos[A * 3 + 2] + pos[B * 3 + 2] + pos[Cc * 3 + 2]) / 3; return cy > WATER - .5 && (Math.abs(cx - HOLE.x) > 45 || !inTube(cx, cy, cz)); };   // the lake bed is cut away so the reflection shows
+  for (let j = 0; j < NZg - 1; j++) for (let i = 0; i < NXg - 1; i++) {
+    const A = j * NXg + i, B = A + 1, Cc = A + NXg, D = Cc + 1;
+    if (keep(A, Cc, B)) idx.push(A, Cc, B);
+    if (keep(B, Cc, D)) idx.push(B, Cc, D);
+    if (i === NXg - 2) await breathe();
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  S.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  const mirror = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x8a96b0, side: THREE.DoubleSide }));   // the land upside down in the lake
+  mirror.scale.y = -1; mirror.position.y = 2 * WATER; S.add(mirror);
+}
+// a Pinebench flag planted on the summit, waving in the wind
+const flag = (() => {
+  let k = -1;
+  for (let j = 0; j < NZg; j++) { const z = GZ0 + j * GS; if (z < -110 || z > 0) continue; for (let i = 0; i < NXg; i++) if (k < 0 || HG[j * NXg + i] > HG[k]) k = j * NXg + i; }
+  const x = GX0 + (k % NXg) * GS, z = GZ0 + Math.floor(k / NXg) * GS, y = HG[k];
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(.5, 14, .5), new THREE.MeshBasicMaterial({ color: 0xc9d0de })); pole.position.set(x, y + 6.5, z); S.add(pole);
+  const c = document.createElement('canvas'); c.width = 384; c.height = 240; const cx = c.getContext('2d');   // blue cloth with a white P
+  cx.fillStyle = '#4d7dff'; cx.fillRect(0, 0, 384, 240); cx.fillStyle = '#fff'; cx.font = '800 210px Archivo, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('P', 150, 128);
+  const g = new THREE.PlaneGeometry(12, 7.5, 24, 8); g.translate(6, 0, 0);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide })); m.position.set(x + .2, y + 8, z); S.add(m);
+  return { g, base: g.attributes.position.array.slice() };
+})();
+
+// the lake: a dark, half-clear surface over the reflection, with ripples and a glint under the cave
+{
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(230, 100), new THREE.MeshBasicMaterial({ color: 0x0a1428, transparent: true, opacity: .5, depthWrite: false }));
+  w.rotation.x = -Math.PI / 2; w.position.set(10, WATER, 42); S.add(w);
+  const pos = [], col = [];
+  for (let z = 2; z < 84; z += 1.4) for (let x = -95; x < 115; x += 2.2) {
+    const x0 = x + hash(z, x) * 1.2, x1 = x0 + .8 + hash(x, z) * 2.4;
+    if (lakeK(x0, z) < .6 || lakeK(x1, z) < .6 || hash(x * 3.1, z * 1.7) < .55) continue;
+    const b = .1 + .5 * Math.exp(-(((x0 - 22) / 12) ** 2)) * hash(x, z * 2.3) + .1 * hash(z, x * 1.9);
+    pos.push(x0, WATER + .05, z, x1, WATER + .05, z); col.push(.55 * b, .66 * b, b, .55 * b, .66 * b, b);
+  }
+  lines(pos, col);
+}
+
+
+// distant ranges behind the massif: same lit-surface look, fading into blue haze with distance
+{
+  const RX0 = -560, RX1 = 680, RZ0 = -580, RZ1 = -195, RS = 5, nx = (RX1 - RX0) / RS + 1, nz = (RZ1 - RZ0) / RS + 1;
+  const RH = (x, z) => { const r = ridged(x * .006 + 50, z * .006 + 9); return BASE - 4 + (r * r * 135 + fbm(x * .01, z * .01) * 22) * sm0(-195, -255, z) * (.6 + .9 * sm0(-250, -560, z)); };   // nearer ranges stay below the massif
+  const hs = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) hs[j * nx + i] = RH(RX0 + i * RS, RZ0 + j * RS); await breathe(); }
+  const pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), idx = [], n = new THREE.Vector3();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, x = RX0 + i * RS, z = RZ0 + j * RS, h = hs[k];
+    const hx = (hs[j * nx + Math.min(nx - 1, i + 1)] - hs[j * nx + Math.max(0, i - 1)]) / (2 * RS), hz = (hs[Math.min(nz - 1, j + 1) * nx + i] - hs[Math.max(0, j - 1) * nx + i]) / (2 * RS);
+    const dif = Math.max(0, n.set(-hx, 1, -hz).normalize().dot(LIGHT)), slope = Math.hypot(hx, hz);
+    let v = (.04 + .5 * dif ** 1.3) * (.75 + .5 * fbm(x * .05, h * .3, 3)) * (.2 + .8 * sm0(BASE + 2, BASE + 30, h));
+    v += (.25 + .45 * dif - v) * sm0(BASE + 70, BASE + 95, h + (fbm(x * .03, z * .03) - .5) * 30) * (1 - sm0(.6, 1.4, slope));
+    v *= 1 - .7 * sm0(330, 740, Math.hypot(x - 10, z - 150));               // aerial haze
+    pos.set([x, h, z], k * 3); col.set([v * .82, v * .9, v], k * 3);
+  }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const A = j * nx + i, B = A + 1, Cc = A + nx, D = Cc + 1; idx.push(A, Cc, B, B, Cc, D); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  S.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+}
+
+// ---------- the cave: a tunnel that wanders by noise, widening and tightening irregularly; black walls ----------
+const underRock = (P) => P[1] < H(P[0], P[2]) - 1;
+{
+  const SEGW = 56, NF = RINGS * 2, wpos = [], widx = [];
+  for (let r = 0; r <= NF; r++) { await breathe(); const f = F0 + (1 - F0) * r / NF; for (let s = 0; s <= SEGW; s++) { const a = s / SEGW * Math.PI * 2; wpos.push(...wallPt(f, a, ringR(a, f) * 1.07)); } }
+  const W = SEGW + 1;
+  for (let r = 0; r < NF; r++) for (let s = 0; s < SEGW; s++) {
+    if (s === 0) await breathe();
+    const A = r * W + s, B = A + 1, Cc = A + W, D = Cc + 1, cy = (wpos[A * 3 + 1] + wpos[D * 3 + 1]) / 2, cx = (wpos[A * 3] + wpos[D * 3]) / 2, cz = (wpos[A * 3 + 2] + wpos[D * 3 + 2]) / 2;
+    if (cy > H(cx, cz) + .5) continue;          // no wall where the tube is already open to the sky
+    widx.push(A, B, Cc, B, D, Cc);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); g.setIndex(widx);
+  S.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide })));
+  const pos = [], col = [], SEG = 84, lightAt = f => .1 + .9 * Math.max(0, f) ** 2.4;
+  const seg = (A, B, b, tint = [.88, .9, .96]) => { pos.push(...A, ...B); const c = tint.map(v => v * b); col.push(...c, ...c); };
+  // the mouth: where the tube breaks through the rock surface
+  for (let s = 0; s < SEG; s++) {
+    await breathe();
+    const pt = a => { const [x, y] = wallPt(0, a, ringR(a, 0)); let z = MOUTH.z + 16; while (z > MOUTH.z - 14 && H(x, z) < y) z -= .2; return [x, y, z + .2]; };
+    const A = pt(s / SEG * Math.PI * 2), B = pt((s + 1) / SEG * Math.PI * 2);
+    if (A[2] > MOUTH.z - 13.8 && B[2] > MOUTH.z - 13.8 && Math.abs(A[2] - B[2]) < 4) seg(A, B, 1, [.56, .69, 1]);
+  }
+  for (let r = 1; r <= RINGS; r++) {
+    await breathe();
+    const f = r / RINGS + (hash(r, 3) - .5) * .008, b = lightAt(f);
+    for (let s = 0; s < SEG; s++) {
+      const a1 = s / SEG * Math.PI * 2, a2 = (s + 1) / SEG * Math.PI * 2;
+      if (fbm(Math.cos(a1) * 2.2 + r * .37, Math.sin(a1) * 2.2 + r * .23, 3) < .47) continue;   // broken, uneven arcs
+      const A = wallPt(f, a1, ringR(a1, f)), B = wallPt(f, a2, ringR(a2, f)); if (!underRock(A) || !underRock(B)) continue;
+      seg(A, B, b * (.7 + .5 * hash(s, r)));
+    }
+  }
+  for (let s = 0; s < 22; s++) {                       // fissures running along the walls
+    const a0 = hash(s, 1) * Math.PI * 2;
+    await breathe();
+    for (let r = 0; r < RINGS; r++) {
+      if (fbm(s * 3.1 + r * .19, 4.4, 3) < .5) continue;
+      const f1 = r / RINGS, f2 = (r + 1) / RINGS, a1 = a0 + (fbm(f1 * 6 + s, 2, 3) - .5) * 2.4, a2 = a0 + (fbm(f2 * 6 + s, 2, 3) - .5) * 2.4;
+      const A = wallPt(f1, a1, ringR(a1, f1)), B = wallPt(f2, a2, ringR(a2, f2)); if (!underRock(A) || !underRock(B)) continue;
+      seg(A, B, lightAt(f2) * .85, [.55, .66, 1]);
+    }
+  }
+  lines(pos, col);
+}
+// the light beyond the exit (no sun disk): a white opening and a soft bloom that only shows through the tunnel
+const EXIT = C(1);
+const exitDisk = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+exitDisk.scale.set(HOLE.rx * 1.1, HOLE.ry * 1.1, 1); exitDisk.position.set(EXIT.x, EXIT.y, EXIT.z - .5); S.add(exitDisk);
+const bloomTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(225,235,255,.9)'); g.addColorStop(.35, 'rgba(160,185,255,.3)'); g.addColorStop(1, 'rgba(120,150,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
+const bloom = new THREE.Sprite(new THREE.SpriteMaterial({ map: bloomTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+bloom.position.set(EXIT.x, EXIT.y, EXIT.z + 2); bloom.scale.setScalar(HOLE.rx * 4); S.add(bloom);
+
+// ---------- camera path driven by scroll: approach, then follow the tunnel's centerline ----------
+const PATH = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(8, 2, 150), new THREE.Vector3(12, 4, 96), new THREE.Vector3(HOLE.x - 1, HOLE.y + .5, zs + 30), new THREE.Vector3(HOLE.x, HOLE.y, zs + 6),
+  ...[.05, .15, .25, .36, .47, .58, .68, .79, .89, .97].map(f => C(f).add(new THREE.Vector3(0, -.3, 0))), C(1.08),
+]);
+const LOOK0 = new THREE.Vector3(4, 6, 0);
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// scroll -> distance along PATH: a steady approach, then about a third of that speed once past the cave mouth; soft start and finish
+const ENTER = (() => { for (let i = 0; i <= 400; i++) if (PATH.getPointAt(i / 400).z < MOUTH.z + 1) return i / 400; return .7; })();
+const PACE = (() => {
+  const N = 600, run = A => { const out = [0]; let d = 0;
+    for (let i = 1; i <= N; i++) { const q = i / N; d += A / N * (.2 + .8 * sstep(0, .12, q)) * (1 - .7 * sstep(ENTER - .03, ENTER + .02, d)) * (1 - .75 * sstep(.88, 1, q)); out.push(d); }
+    return out; };
+  let lo = .1, hi = 10; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (run(m)[N] < .95) lo = m; else hi = m; }   // pick the speed that lands exactly at the light
+  return run((lo + hi) / 2);
+})();
+const pace = q => { const x = Math.min(1, Math.max(0, q)) * (PACE.length - 1), i = Math.min(PACE.length - 2, Math.floor(x)); return PACE[i] + (PACE[i + 1] - PACE[i]) * (x - i); };
+
+// ---------- render ----------
+const cam = new THREE.PerspectiveCamera(42, 16 / 9, .05, 2000);
+const renderer = new THREE.WebGLRenderer({ canvas, logarithmicDepthBuffer: true });   // render target depth is 16-bit; log depth keeps rock in front of the tunnel at distance
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const rt = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+const u = { tScene: { value: rt.texture }, tAtlas: { value: null }, n: { value: 11 }, cell: { value: 1 }, fill: { value: 0 }, grid: { value: new THREE.Vector2(1, 1) },
+  bg: { value: new THREE.Color(0x05060a) }, fg: { value: new THREE.Color(0xdfe6f5) } };
+const post = new THREE.Scene(), ocam = new THREE.Camera();
+post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAG })));
+
+const slots = {}; stage.querySelectorAll('[data-v]').forEach(s => { slots[s.dataset.v] = s; });
+const layers = [...stage.querySelectorAll('.layer')];
+
+// ---------- text assembly: glyphs lift off lit cells of the scene, drift to each letter flickering, and lock into it ----------
+const fx = stage.querySelector('canvas.fx'), fxc = fx.getContext('2d'), GLY = '.,:-=+*#%@<>/|01';
+let parts = [], px = null;
+function splitChars(el) {          // wrap every character in a span so each one can be revealed when its glyph lands
+  for (const n of [...el.childNodes]) {
+    if (n.nodeType === 1) { splitChars(n); continue; }
+    if (n.nodeType !== 3) continue;
+    const frag = document.createDocumentFragment();
+    for (const tok of n.textContent.split(/(\s+)/)) {
+      if (!tok) continue;
+      if (/^\s+$/.test(tok)) { frag.append(tok); continue; }
+      const w = document.createElement('span'); w.className = 'w';
+      for (const ch of tok) { const c = document.createElement('span'); c.className = 'c'; c.textContent = ch; w.append(c); }
+      frag.append(w);
+    }
+    n.replaceWith(frag);
+  }
+}
+layers.forEach(l => l.querySelectorAll('.q, h1, h2, p, .caption > span, .caption b').forEach(splitChars));
+function litCells() {              // screen positions of the cells the ASCII pass is currently lighting
+  const w = u.grid.value.x, h = u.grid.value.y, sw = stage.clientWidth, sh = stage.clientHeight, out = [];
+  if (!px || px.length !== w * h * 4) px = new Uint8Array(w * h * 4);
+  renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
+  for (let i = 0; i < w * h; i++) if (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] > 110) out.push([(i % w + .5) * sw / w, sh - (Math.floor(i / w) + .5) * sh / h]);
+  return out;
+}
+function assemble(l) {
+  const chars = [...l.querySelectorAll('.c')];
+  chars.forEach(c => c.classList.remove('on'));
+  if (still) { chars.forEach(c => c.classList.add('on')); return; }
+  const src = litCells(), sr = stage.getBoundingClientRect(), dark = l.classList.contains('final'), now = performance.now();
+  chars.forEach((c, i) => {
+    const r = c.getBoundingClientRect(), s = src.length ? src[(Math.random() * src.length) | 0] : [Math.random() * sr.width, sr.height * (.5 + Math.random() * .5)];
+    const tx = r.left - sr.left + r.width / 2, ty = r.top - sr.top + r.height / 2;
+    parts.push({ c, l, ch: c.textContent, dark, x0: s[0], y0: s[1], tx, ty, mx: (s[0] + tx) / 2 + (Math.random() - .5) * 180, my: Math.min(s[1], ty) - Math.random() * 140,
+      t0: now + i / chars.length * 700 + Math.random() * 250, dur: 750 + Math.random() * 500, seed: Math.random() * 99 });
+  });
+}
+// HUD buttons: the label decodes through glyphs on hover / focus (after 21st.dev HyperText)
+stage.querySelectorAll('.cta .t').forEach(t => {
+  const label = t.textContent; let raf = 0;
+  const decode = () => {
+    if (still) return;
+    cancelAnimationFrame(raf); const t0 = performance.now();
+    const step = now => {
+      const k = (now - t0) / 450, done = Math.floor(k * label.length);
+      t.textContent = [...label].map((ch, i) => i < done || ch === ' ' ? ch : GLY[(Math.random() * GLY.length) | 0]).join('');
+      if (k < 1) raf = requestAnimationFrame(step); else t.textContent = label;
+    };
+    raf = requestAnimationFrame(step);
+  };
+  t.parentElement.addEventListener('pointerenter', decode); t.parentElement.addEventListener('focus', decode);
+});
+function drawFx(now) {
+  fxc.clearRect(0, 0, fx.width, fx.height);
+  if (!parts.length) return;
+  const cw = stage.clientWidth / u.grid.value.x;
+  fxc.font = `500 ${Math.round(cw * 1.5)}px "Geist Mono", monospace`; fxc.textAlign = 'center'; fxc.textBaseline = 'middle';
+  const at = (p, k) => { const e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2, f = 1 - e; return [f * f * p.x0 + 2 * f * e * p.mx + e * e * p.tx, f * f * p.y0 + 2 * f * e * p.my + e * e * p.ty]; };
+  parts = parts.filter(p => {
+    const k = (now - p.t0) / p.dur;
+    if (k >= 1) { p.c.classList.add('on'); return false; }
+    const g = k > .82 ? p.ch : GLY[Math.floor(now / 70 + p.seed) % GLY.length], rgb = p.dark ? '11,12,16' : '190,210,255';
+    if (k < 0) { fxc.fillStyle = `rgba(${rgb},.35)`; fxc.fillText(g, p.x0, p.y0); return true; }   // the cell flickers before it lifts off
+    for (let t = 3; t >= 0; t--) {                                                                    // short fading trail
+      const [x, y] = at(p, Math.max(0, k - t * .025));
+      fxc.fillStyle = `rgba(${rgb},${(t ? .18 / t : .95).toFixed(2)})`; fxc.fillText(t ? GLY[(t * 5 + Math.floor(p.seed)) % GLY.length] : g, x, y);
+    }
+    return true;
+  });
+}
+const flyEl = document.getElementById('fly');
+const fly = mountFlyingButton(flyEl, { label: 'See your edge', theme: 'light', size: 'medium', altitude: 170, hoverTime: 2.4, jets: 2, thrusters: true, trigger: 'hover',
+  carryCursor: true, smoke: 1, turbulence: 1, wobble: 1, thrustColor: '#8ec5ff', onClick: () => jump('/app') });
+// hyperspace jump on the way to the app: space fades in, stars stretch into streaks as speed builds, then a white flash and navigate
+function jump(href) {
+  if (still || jump.on) { location.href = href; return; }
+  jump.on = true;
+  const c = document.createElement('canvas'), x = c.getContext('2d'), pr = Math.min(devicePixelRatio, 2), W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2;
+  c.width = W * pr; c.height = H * pr; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99;pointer-events:none';
+  document.body.append(c); x.scale(pr, pr);
+  const stars = Array.from({ length: 700 }, () => ({ a: Math.random() * Math.PI * 2, d: .02 + Math.random() ** 2, w: .5 + Math.random() * 1.5 }));
+  const R = Math.hypot(cx, cy), t0 = performance.now(), DUR = 1700;
+  const step = now => {
+    const t = Math.min(1, (now - t0) / DUR), v = t * t * t;                // speed builds slowly, then all at once
+    x.globalAlpha = 1; x.fillStyle = `rgba(5,6,10,${Math.min(1, t * 4)})`; x.fillRect(0, 0, W, H);
+    for (const s of stars) {
+      s.d *= 1 + .004 + v * .18;
+      if (s.d > 1.4) s.d = .02 + Math.random() * .1;
+      const r1 = s.d * R, r0 = r1 / (1 + .02 + v * 2.5), ca = Math.cos(s.a), sa = Math.sin(s.a);
+      x.strokeStyle = `rgba(${200 + 55 * v | 0},${215 + 40 * v | 0},255,${Math.min(1, s.d * 2 + v)})`; x.lineWidth = s.w * (1 + v * 2);
+      x.beginPath(); x.moveTo(cx + ca * r0, cy + sa * r0); x.lineTo(cx + ca * r1, cy + sa * r1); x.stroke();
+    }
+    if (t > .8) { x.globalAlpha = (t - .8) / .2; x.fillStyle = '#f6f7fb'; x.fillRect(0, 0, W, H); }
+    if (t < 1) requestAnimationFrame(step); else location.href = href;
+  };
+  requestAnimationFrame(step);
+}
+const mouse = { x: 0, y: 0 }, look = new THREE.Vector3();
+let target = 0, prog = 0, ready = false, lastHud = 0;
+const readScroll = () => { const r = track.getBoundingClientRect(), span = track.offsetHeight - innerHeight; target = Math.min(1, Math.max(0, -r.top / (span || 1))); };
+addEventListener('scroll', readScroll, { passive: true });
+stage.addEventListener('pointermove', e => { mouse.x = e.clientX / innerWidth - .5; mouse.y = e.clientY / innerHeight - .5; });
+
+function frame(now) {
+  if (!ready) return;
+  prog += (target - prog) * (still ? 1 : .07);
+  const p = prog, tall = cam.aspect < 1;
+  const uc = pace(p), pt = PATH.getPointAt(uc), ahead = PATH.getPointAt(Math.min(1, uc + .05));
+  const wob = (1 - sstep(.25, .45, p));                                  // pointer parallax only outside
+  cam.position.set(pt.x + mouse.x * 5 * wob + (tall ? HOLE.x * (1 - sstep(0, .3, p)) * .9 : 0), pt.y - mouse.y * 3 * wob, pt.z + (tall ? 40 * (1 - sstep(0, .35, p)) : 0));
+  look.lerpVectors(tall ? new THREE.Vector3(HOLE.x, 0, 0) : LOOK0, ahead, sstep(.04, .42, p));
+  cam.lookAt(look);
+  { const a = flag.g.attributes.position, b = flag.base, t = now * .004;      // flag ripple, stronger toward the free edge
+    for (let i = 0; i < a.count; i++) { const x = b[i * 3]; a.array[i * 3 + 2] = Math.sin(x * .9 - t) * x * .12; a.array[i * 3 + 1] = b[i * 3 + 1] + Math.sin(x * .7 - t * 1.3) * x * .04; }
+    a.needsUpdate = true; }
+  bloom.scale.setScalar(HOLE.rx * (4 + 10 * sstep(.55, 1, p)));
+  u.fill.value = sstep(.82, 1, p);
+  stage.classList.toggle('light', p > .93);
+  stage.style.setProperty('--scan', String(1 - sstep(.85, 1, p)));
+  renderer.setRenderTarget(rt); renderer.render(S, cam); renderer.setRenderTarget(null); renderer.render(post, ocam);
+  layers.forEach(l => {
+    const on = p >= +l.dataset.from && p < +l.dataset.to;
+    if (on === l.classList.contains('on')) return;
+    l.classList.toggle('on', on);
+    if (on) assemble(l); else parts = parts.filter(q => q.l !== l);
+    if (on && l.id === 'end' && !still) { const art = l.querySelector('.art'); if (!art.src) art.src = '/art/candles.html'; }   // load the dot loop only once the end screen shows
+    if (on && l.id === 'end') { flyEl.offsetHeight; fly.arrive(innerHeight - flyEl.getBoundingClientRect().bottom); }
+  });
+  drawFx(now);
+  if (now - lastHud > 400) {
+    lastHud = now;
+    slots.clock.textContent = 'UTC ' + new Date().toISOString().slice(11, 19);
+    slots.depth.textContent = `depth ${String(Math.round(p * 100)).padStart(3, '0')}%`;
+    slots.grid.textContent = `grid ${u.grid.value.x}×${u.grid.value.y}`;
+  }
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(() => {
+  const w = stage.clientWidth, h = stage.clientHeight, pr = renderer.getPixelRatio(), cell = 7 * pr;
+  renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  fx.width = Math.round(w * pr); fx.height = Math.round(h * pr); fxc.setTransform(pr, 0, 0, pr, 0, 0);
+  const cols = Math.ceil(w * pr / cell), rows = Math.ceil(h * pr / cell); rt.setSize(cols, rows); u.cell.value = cell; u.grid.value.set(cols, rows);
+}).observe(stage);
+const start = () => { u.tAtlas.value = atlas(' .,:-=+*#%@'); layers.forEach(l => l.classList.remove('on')); ready = true; readScroll(); prog = target; requestAnimationFrame(frame); };
+document.fonts.load('500 16px "Geist Mono"').then(() => document.fonts.ready).then(start, start);
+</script>
+</body>
+</html>

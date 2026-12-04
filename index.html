@@ -61,6 +61,15 @@
   .logo { left: var(--gap); top: var(--gap); height: 46px; padding: 0 16px; border-radius: 14px; display: flex; align-items: center; gap: 9px; font-weight: 600; }
   .logo b { width: 26px; height: 26px; border-radius: 8px; background: var(--ink); color: var(--chart); display: grid; place-items: center; }
   .logo b svg.lucide { width: 14px; height: 14px; }
+  /* ascii wordmark, same block font and RGB-split glitch as the landing page and the Informed Club logo */
+  .logo-art { position: relative; margin: 0; font: 700 7px/1.1 Menlo, "DejaVu Sans Mono", ui-monospace, monospace; letter-spacing: 0; white-space: pre; color: var(--ink); animation: lgBase 7s steps(1, end) infinite; }
+  .logo-art::before, .logo-art::after { content: attr(data-text); position: absolute; left: 0; top: 0; white-space: pre; pointer-events: none; opacity: 0; }
+  .logo-art::before { color: #ff2f4d; animation: lgR 7s steps(1, end) infinite; }
+  .logo-art::after { color: #27e6ff; animation: lgC 7s steps(1, end) infinite; }
+  @keyframes lgBase { 0%, 90%, 100% { transform: translate3d(0,0,0) } 91% { transform: translate3d(-2px,0,0) } 92.5% { transform: translate3d(2px,0,0) } 94% { transform: translate3d(-1px,0,0) } 95.5% { transform: translate3d(1px,0,0) } 97% { transform: translate3d(0,0,0) } }
+  @keyframes lgR { 0%, 90%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } 91% { opacity: .9; clip-path: inset(6% 0 66% 0); transform: translate3d(-4px,-1px,0) } 92.5% { opacity: .75; clip-path: inset(55% 0 20% 0); transform: translate3d(5px,1px,0) } 94% { opacity: .85; clip-path: inset(28% 0 45% 0); transform: translate3d(-6px,0,0) } 95.5% { opacity: .6; clip-path: inset(70% 0 6% 0); transform: translate3d(3px,-1px,0) } 97% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } }
+  @keyframes lgC { 0%, 90%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } 91% { opacity: .8; clip-path: inset(48% 0 28% 0); transform: translate3d(4px,1px,0) } 92.5% { opacity: .7; clip-path: inset(12% 0 60% 0); transform: translate3d(-5px,-1px,0) } 94% { opacity: .8; clip-path: inset(64% 0 12% 0); transform: translate3d(6px,0,0) } 95.5% { opacity: .55; clip-path: inset(22% 0 52% 0); transform: translate3d(-3px,1px,0) } 97% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translate3d(0,0,0) } }
+  @media (prefers-reduced-motion: reduce) { .logo-art { animation: none; } .logo-art::before, .logo-art::after { display: none; } }
   #ohlc { font-size: 11.5px; font-weight: 400; white-space: nowrap; margin-left: 4px; }
   #ohlc:empty { display: none; }
   #ohlc i { font-style: normal; color: var(--muted); margin: 0 3px 0 8px; }
@@ -95,9 +104,43 @@
   .ov:hover { background: var(--hover); }
   #ovSel { border: 0; background: none; outline: none; max-width: 150px; cursor: pointer; appearance: none; -webkit-appearance: none; }
   .ov.on { color: var(--accent); }
+  /* chart indicators, under the order buttons; eye / code / remove show on hover (eye stays while hidden) */
+  #indList { left: var(--gap); top: 128px; max-width: 280px; border-radius: 12px; padding: 3px; display: flex; flex-direction: column; gap: 1px; }
+  .ind { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 3px 0 9px; border-radius: 8px; font: 500 12px var(--mono); color: var(--ink2); transition: background .15s; }
+  .ind:hover { background: var(--hover); color: var(--ink); }
+  .ind .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 6px; transition: opacity .15s; }
+  .ind.off .nm { opacity: .4; } .ind.busy .nm { opacity: .6; } .ind.err .nm { color: var(--down); }
+  /* loading spinner (delayed so quick replay requests don't flicker) + message line under the row */
+  .ind .sp { width: 10px; height: 10px; flex: none; margin-right: 4px; border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: 0; animation: spin .7s linear infinite; transition: opacity .15s; }
+  .ind.busy .sp { opacity: 1; transition-delay: .25s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .im { padding: 0 9px 5px; font: 11px/1.35 var(--mono); color: var(--ink2); }
+  .im.err { color: var(--down); }
+  .is { max-height: 50vh; overflow: auto; padding: 2px 6px 6px 9px; font: 11px/1.35 var(--mono); color: var(--ink2); }
+  .is summary { cursor: pointer; padding: 4px 0 2px; color: var(--ink); }
+  .is .r { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+  .is .r span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .is input:not([type=checkbox]), .is select { width: 96px; flex: none; font: 11px var(--mono); padding: 2px 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); }
+  .is .rst { margin-top: 6px; font: 11px var(--mono); border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--ink2); padding: 3px 8px; cursor: pointer; }
+  .ind button { width: 24px; height: 24px; flex: none; border: 0; border-radius: 6px; background: none; color: var(--ink2); display: grid; place-items: center; opacity: 0; transition: opacity .15s, background .15s; }
+  .ind:hover button, .ind:focus-within button, .ind.off button[data-a=eye] { opacity: 1; }
+  .ind button:hover { background: var(--hover); color: var(--ink); }
+  .ind button svg { width: 14px; height: 14px; }
+  /* Pine editor: round button bottom-right that grows into the editor */
+  #pine { right: 14px; bottom: 14px; width: 48px; height: 48px; border-radius: 24px; z-index: 7; overflow: hidden; transition: width .35s cubic-bezier(.2, .8, .2, 1), height .35s cubic-bezier(.2, .8, .2, 1), border-radius .35s; }
+  #pine.open { width: min(680px, calc(100vw - 28px)); height: min(720px, calc(100vh - 90px)); border-radius: 20px; }
+  #pineFab { position: absolute; right: 0; bottom: 0; width: 48px; height: 48px; border: 0; background: none; color: var(--ink); display: grid; place-items: center; z-index: 1; }
+  #pine.open #pineFab { top: 8px; right: 8px; bottom: auto; width: 32px; height: 32px; border-radius: 9px; }
+  #pine.open #pineFab:hover { background: var(--hover); }
+  #pine .ic-x, #pine.open .ic-code { display: none; } #pine.open .ic-x { display: block; }
+  #panePine { position: absolute; inset: 0; padding: 14px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+  #pine.open #panePine { opacity: 1; visibility: visible; transition-delay: .15s; }
+  #panePine h4 { margin: 4px 0 8px; }
+  #panePine textarea { display: block; width: 100%; flex: 1; min-height: 160px; resize: none; margin: 4px 0 10px; padding: 8px 9px; border: 0; border-radius: 8px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 12px/1.5 var(--mono); white-space: pre; overflow: auto; outline: none; tab-size: 4; }
+  #panePine textarea:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
   #instPop { right: var(--axis); top: 74px; width: 290px; border-radius: 18px; padding: 14px; z-index: 8; }
   /* drawing tools (left rail) + their right-click editor */
-  #drawbar { left: var(--gap); top: 200px; border-radius: 12px; display: flex; flex-direction: column; padding: 3px; gap: 1px; }
+  #drawbar { left: var(--gap); top: calc(200px + var(--indH, 0px)); border-radius: 12px; display: flex; flex-direction: column; padding: 3px; gap: 1px; }
   #drawbar button { width: 34px; height: 34px; border: 0; border-radius: 9px; background: none; color: var(--ink2); display: grid; place-items: center; }
   #drawbar button:hover { background: var(--hover); }
   #drawbar button.on { background: var(--ink); color: var(--chart); }
@@ -126,7 +169,7 @@
   #instPop h4 small, #insp h4 small { font: 400 11px var(--mono); color: var(--muted); }
 
   /* timeframe pill */
-  #tfbar { left: var(--gap); top: 134px; height: 40px; border-radius: 12px; display: flex; align-items: center; padding: 3px; gap: 1px; }
+  #tfbar { left: var(--gap); top: calc(134px + var(--indH, 0px)); height: 40px; border-radius: 12px; display: flex; align-items: center; padding: 3px; gap: 1px; }
   /* gooey: an ink bar and a blob under the .on button share an SVG goo filter (#gooF), so the blob drips out of the bar */
   #tfbar { background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   #tfbar .gooL { position: absolute; inset: 0; filter: url(#gooF); pointer-events: none; }
@@ -321,10 +364,14 @@
 <div id="tiles" hidden></div>
 <div id="empty"><b>Pick a strategy and press Run</b>Drop .pine or .txt strategies into pinebench/strategies</div>
 
-<div class="float logo glass"><svg viewBox="0 0 491 110" height="19" aria-label="Pinebench" style="display:block"><path fill="currentColor" d="M11.097699165344238 100.41015625V28.4375H25.267374277114868V35.42190074920654H25.44412887096405Q27.025186777114868 32.7256041765213 29.313771188259125 30.939954817295074Q31.60235559940338 29.154305458068848 34.50324362516403 28.254889249801636Q37.40413165092468 27.355473041534424 40.72444415092468 27.355473041534424Q47.33089482784271 27.355473041534424 52.32064253091812 30.750979781150818Q57.31039023399353 34.14648652076721 60.119959473609924 40.18994301557541Q62.92952871322632 46.233399510383606 62.92952871322632 54.16601777076721Q62.92952871322632 62.234370708465576 60.159508645534515 68.29101026058197Q57.38948857784271 74.34764981269836 52.386557817459106 77.71483838558197Q47.3836270570755 81.08202695846558 40.618979692459106 81.08202695846558Q37.24593496322632 81.08202695846558 34.39924991130829 80.09032934904099Q31.55256485939026 79.0986317396164 29.3259916305542 77.1455067396164Q27.09941840171814 75.1923817396164 25.613075256347656 72.29296445846558H25.462686777114868V100.41015625ZM36.89739978313446 69.36637938022614Q40.41404104232788 69.36637938022614 42.98829412460327 67.57778853178024Q45.56254720687866 65.78919768333435 46.98834991455078 62.38877058029175Q48.4141526222229 58.988343477249146 48.4141526222229 54.16601777076721Q48.4141526222229 49.32123005390167 46.98834991455078 45.947169065475464Q45.56254720687866 42.573108077049255 42.98829412460327 40.78451722860336Q40.41404104232788 38.99592638015747 36.89739978313446 38.99592638015747Q33.2723525762558 38.99592638015747 30.534527957439423 40.87436527013779Q27.796703338623047 42.7528041601181 26.287898182868958 46.14932715892792Q24.779093027114868 49.54585015773773 24.779093027114868 54.16601777076721Q24.779093027114868 58.763723373413086 26.287898182868958 62.186612486839294Q27.796703338623047 65.6095016002655 30.534527957439423 67.48794049024582Q33.2723525762558 69.36637938022614 36.89739978313446 69.36637938022614Z M118.29715943336487 51.353453397750854V80.0H103.93217182159424V28.4375H118.07548081874847V41.86031401157379H115.6262663602829Q118.08623051643372 35.00972270965576 122.61601513624191 31.182597875595093Q127.14579975605011 27.355473041534424 134.1721293926239 27.355473041534424Q139.68676602840424 27.355473041534424 143.7463459968567 29.7314453125Q147.80592596530914 32.107417583465576 150.03982609510422 36.648433208465576Q152.2737262248993 41.189448833465576 152.2737262248993 47.70508885383606V80.0H137.90873861312866V50.347583293914795Q137.90873861312866 45.160998702049255 135.4355645775795 42.4661460518837Q132.96239054203033 39.77129340171814 128.41741716861725 39.77129340171814Q125.44863498210907 39.77129340171814 123.16344654560089 40.994938015937805Q120.87825810909271 42.21858263015747 119.58770877122879 44.780133962631226Q118.29715943336487 47.34168529510498 118.29715943336487 51.353453397750854Z M183.50727593898773 81.171875Q175.70162153244019 81.171875 169.8935348391533 77.7182611823082Q164.0854481458664 74.2646473646164 160.89747434854507 68.1723627448082Q157.70950055122375 62.080078125 157.70950055122375 54.26367402076721Q157.70950055122375 46.37597978115082 160.9516773223877 40.285647213459015Q164.19385409355164 34.19531464576721 169.90233248472214 30.730469822883606Q175.61081087589264 27.265625 183.0268028974533 27.265625Q188.71429002285004 27.265625 193.36515551805496 29.205566942691803Q198.0160210132599 31.145508885383606 201.38222014904022 34.719240963459015Q204.74841928482056 38.292973041534424 206.56872427463531 43.18311244249344Q208.38902926445007 48.073251843452454 208.38902926445007 53.97364675998688V57.85053551197052H162.8422830104828V48.665072321891785H201.4565054178238L194.96541357040405 50.838913321495056Q194.96541357040405 46.936513781547546 193.54693776369095 44.10932242870331Q192.12846195697784 41.28213107585907 189.52784276008606 39.751345217227936Q186.92722356319427 38.2205593585968 183.31683015823364 38.2205593585968Q179.755264878273 38.2205593585968 177.15269362926483 39.751345217227936Q174.55012238025665 41.28213107585907 173.13164657354355 44.10932242870331Q171.71317076683044 46.936513781547546 171.71317076683044 50.838913321495056V57.12298035621643Q171.71317076683044 61.100574135780334 173.14873373508453 64.09475982189178Q174.58429670333862 67.08894550800323 177.322121322155 68.73594552278519Q180.05994594097137 70.38294553756714 183.92913377285004 70.38294553756714Q186.74752748012543 70.38294553756714 188.93749302625656 69.56506103277206Q191.1274585723877 68.74717652797699 192.60257071256638 67.26326674222946Q194.07768285274506 65.77935695648193 194.7271022796631 63.80569517612457H207.8792486190796Q206.92905223369598 68.92189860343933 203.51012086868286 72.82862991094589Q200.09118950366974 76.73536121845245 194.92324328422546 78.95361810922623Q189.7552970647812 81.171875 183.50727593898773 81.171875Z M243.1507179737091 81.08202695846558Q239.77767324447632 81.08202695846558 236.8557939529419 80.09032934904099Q233.93391466140747 79.0986317396164 231.6453302502632 77.0927745103836Q229.35674583911896 75.08691728115082 227.87040269374847 72.08203554153442H227.79911255836487V80.0H213.62943744659424V7.24609375H227.99442505836487V35.58009743690491H228.06571519374847Q229.72587144374847 32.77833640575409 231.97881078720093 30.96632093191147Q234.23175013065338 29.154305458068848 237.08381003141403 28.254889249801636Q239.93586993217468 27.355473041534424 243.25618243217468 27.355473041534424Q249.8626331090927 27.355473041534424 254.85238081216812 30.750979781150818Q259.84212851524353 34.14648652076721 262.6516977548599 40.18994301557541Q265.4612669944763 46.233399510383606 265.4612669944763 54.16601777076721Q265.4612669944763 62.234370708465576 262.6912469267845 68.29101026058197Q259.9212268590927 74.34764981269836 254.9182960987091 77.71483838558197Q249.9153653383255 81.08202695846558 243.1507179737091 81.08202695846558ZM239.42913806438446 69.36637938022614Q242.94577932357788 69.36637938022614 245.52003240585327 67.57778853178024Q248.09428548812866 65.78919768333435 249.52008819580078 62.38877058029175Q250.9458909034729 58.988343477249146 250.9458909034729 54.16601777076721Q250.9458909034729 49.32123005390167 249.52008819580078 45.947169065475464Q248.09428548812866 42.573108077049255 245.52003240585327 40.78451722860336Q242.94577932357788 38.99592638015747 239.42913806438446 38.99592638015747Q235.8040908575058 38.99592638015747 233.06626623868942 40.87436527013779Q230.32844161987305 42.7528041601181 228.81963646411896 46.14932715892792Q227.31083130836487 49.54585015773773 227.31083130836487 54.16601777076721Q227.31083130836487 58.763723373413086 228.81963646411896 62.186612486839294Q230.32844161987305 65.6095016002655 233.06626623868942 67.48794049024582Q235.8040908575058 69.36637938022614 239.42913806438446 69.36637938022614Z M294.42524468898773 81.171875Q286.6195902824402 81.171875 280.8115035891533 77.7182611823082Q275.0034168958664 74.2646473646164 271.8154430985451 68.1723627448082Q268.62746930122375 62.080078125 268.62746930122375 54.26367402076721Q268.62746930122375 46.37597978115082 271.8696460723877 40.285647213459015Q275.11182284355164 34.19531464576721 280.82030123472214 30.730469822883606Q286.52877962589264 27.265625 293.9447716474533 27.265625Q299.63225877285004 27.265625 304.28312426805496 29.205566942691803Q308.9339897632599 31.145508885383606 312.3001888990402 34.719240963459015Q315.66638803482056 38.292973041534424 317.4866930246353 43.18311244249344Q319.3069980144501 48.073251843452454 319.3069980144501 53.97364675998688V57.85053551197052H273.7602517604828V48.665072321891785H312.3744741678238L305.88338232040405 50.838913321495056Q305.88338232040405 46.936513781547546 304.46490651369095 44.10932242870331Q303.04643070697784 41.28213107585907 300.44581151008606 39.751345217227936Q297.8451923131943 38.2205593585968 294.23479890823364 38.2205593585968Q290.673233628273 38.2205593585968 288.07066237926483 39.751345217227936Q285.46809113025665 41.28213107585907 284.04961532354355 44.10932242870331Q282.63113951683044 46.936513781547546 282.63113951683044 50.838913321495056V57.12298035621643Q282.63113951683044 61.100574135780334 284.06670248508453 64.09475982189178Q285.5022654533386 67.08894550800323 288.240090072155 68.73594552278519Q290.9779146909714 70.38294553756714 294.84710252285004 70.38294553756714Q297.6654962301254 70.38294553756714 299.85546177625656 69.56506103277206Q302.0454273223877 68.74717652797699 303.5205394625664 67.26326674222946Q304.99565160274506 65.77935695648193 305.6450710296631 63.80569517612457H318.7972173690796Q317.847020983696 68.92189860343933 314.42808961868286 72.82862991094589Q311.00915825366974 76.73536121845245 305.84121203422546 78.95361810922623Q300.6732658147812 81.171875 294.42524468898773 81.171875Z M338.91239380836487 51.353453397750854V80.0H324.54740619659424V28.4375H338.6907151937485V41.86031401157379H336.2415007352829Q338.7014648914337 35.00972270965576 343.2312495112419 31.182597875595093Q347.7610341310501 27.355473041534424 354.7873637676239 27.355473041534424Q360.30200040340424 27.355473041534424 364.3615803718567 29.7314453125Q368.42116034030914 32.107417583465576 370.6550604701042 36.648433208465576Q372.8889605998993 41.189448833465576 372.8889605998993 47.70508885383606V80.0H358.52397298812866V50.347583293914795Q358.52397298812866 45.160998702049255 356.0507989525795 42.4661460518837Q353.57762491703033 39.77129340171814 349.03265154361725 39.77129340171814Q346.06386935710907 39.77129340171814 343.7786809206009 40.994938015937805Q341.4934924840927 42.21858263015747 340.2029431462288 44.780133962631226Q338.91239380836487 47.34168529510498 338.91239380836487 51.353453397750854Z M404.2016086578369 81.171875Q396.46628177165985 81.171875 390.63573306798935 77.76904135942459Q384.80518436431885 74.36620771884918 381.5649596452713 68.29833716154099Q378.32473492622375 62.23046660423279 378.32473492622375 54.26367402076721Q378.32473492622375 46.27441942691803 381.5649596452713 40.18408685922623Q384.80518436431885 34.093754291534424 390.63573306798935 30.679689645767212Q396.46628177165985 27.265625 404.2016086578369 27.265625Q409.28165888786316 27.265625 413.57069885730743 28.766595125198364Q417.8597388267517 30.26756525039673 421.05894362926483 33.00095081329346Q424.25814843177795 35.734336376190186 426.17025351524353 39.46722775697708Q428.0823585987091 43.20011913776398 428.43490517139435 47.71278977394104H414.4995836019516Q414.21832716464996 45.73426127433777 413.4209526181221 44.1199916601181Q412.62357807159424 42.50572204589844 411.33449947834015 41.33823245763779Q410.04542088508606 40.170742869377136 408.31346637010574 39.5345064997673Q406.5815118551254 38.89827013015747 404.41253757476807 38.89827013015747Q400.7913944721222 38.89827013015747 398.1966314315796 40.77475696802139Q395.601868391037 42.651243805885315 394.2209897041321 46.09659492969513Q392.8401110172272 49.541946053504944 392.8401110172272 54.26367402076721Q392.8401110172272 58.93657386302948 394.2209897041321 62.372646033763885Q395.601868391037 65.80871820449829 398.198583483696 67.67397403717041Q400.795298576355 69.53922986984253 404.41253757476807 69.53922986984253Q406.5815118551254 69.53922986984253 408.29100435972214 68.9122724533081Q410.00049686431885 68.28531503677368 411.2446514368057 67.11782544851303Q412.4888060092926 65.95033586025238 413.28618055582047 64.29846912622452Q414.0835551023483 62.646602392196655 414.4321975708008 60.619245767593384H428.43490517139435Q428.1878230571747 65.08699238300323 426.3152671456337 68.83306682109833Q424.4427112340927 72.57914125919342 421.2190923690796 75.35012394189835Q417.99547350406647 78.12110662460327 413.6668843626976 79.64649081230164Q409.33829522132874 81.171875 404.2016086578369 81.171875Z M447.97489380836487 51.353453397750854V80.0H433.60990619659424V7.24609375H447.97489380836487V41.86031401157379H445.3040007352829Q447.7639648914337 35.00972270965576 452.2937495112419 31.182597875595093Q456.8235341310501 27.355473041534424 463.8498637676239 27.355473041534424Q469.36450040340424 27.355473041534424 473.4240803718567 29.7314453125Q477.48366034030914 32.107417583465576 479.7175604701042 36.648433208465576Q481.9514605998993 41.189448833465576 481.9514605998993 47.70508885383606V80.0H467.58647298812866V50.347583293914795Q467.58647298812866 45.160998702049255 465.1132989525795 42.4661460518837Q462.64012491703033 39.77129340171814 458.09515154361725 39.77129340171814Q455.12636935710907 39.77129340171814 452.8411809206009 40.994938015937805Q450.5559924840927 42.21858263015747 449.2654431462288 44.780133962631226Q447.97489380836487 47.34168529510498 447.97489380836487 51.353453397750854Z"/><rect fill="currentColor" x="78.70" y="2" width="5.2" height="94" rx="2.6"/><rect fill="var(--olive)" x="71.80" y="20" width="19" height="52" rx="3.5"/></svg><span id="ohlc" class="mono"></span></div>
+<div class="float logo glass"><pre class="logo-art" role="img" aria-label="Pinebench" data-text="░█▀▀▄░░▐▌░░█▀▀▄░█▀▀░█▀▀▄░█▀▀░█▀▀▄░▒█▀▀▄░█░░█░
+░█▄▄▀░▐██▌░█░▒█░█▀▀░█▀▀▄░█▀▀░█░▒█░▒█░░░░█▀▀█░
+░▀░░░░▝▜▛▘░▀░░▀░▀▀▀░▀▀▀▀░▀▀▀░▀░░▀░▒█▄▄▀░▀░░▀░">░█▀▀▄░░▐▌░░█▀▀▄░█▀▀░█▀▀▄░█▀▀░█▀▀▄░▒█▀▀▄░█░░█░
+░█▄▄▀░▐██▌░█░▒█░█▀▀░█▀▀▄░█▀▀░█░▒█░▒█░░░░█▀▀█░
+░▀░░░░▝▜▛▘░▀░░▀░▀▀▀░▀▀▀▀░▀▀▀░▀░░▀░▒█▄▄▀░▀░░▀░</pre><span id="ohlc" class="mono"></span></div>
 
 <div class="float glass" id="cmd">
-  <div class="seg" title="Strategies come from pinebench/strategies"><i data-lucide="file-code-2"></i><label><small>Strategy</small><select id="strategy"></select></label><i data-lucide="chevron-down"></i></div>
+  <div class="seg" title="Strategies from pinebench/strategies, or paste one in the Pine editor"><i data-lucide="file-code-2"></i><label><small>Strategy</small><select id="strategy"></select></label><i data-lucide="chevron-down"></i></div>
   <span class="vr"></span>
   <div class="seg"><i data-lucide="database"></i><label><small>Asset</small><select id="data"></select></label><i data-lucide="chevron-down"></i></div>
   <span class="vr"></span>
@@ -334,7 +381,7 @@
 
 <div class="float tools glass">
   <button class="tb" id="lblBtn" title="Show / hide trade labels"><i data-lucide="tag"></i></button>
-  <label class="ov" title="Indicator drawn on the chart"><i data-lucide="layers"></i><select id="ovSel"></select></label>
+  <label class="ov" title="Add an indicator to the chart"><i data-lucide="layers"></i><select id="ovSel"></select></label>
   <button class="tb" id="instBtn" title="Instrument &amp; timezone"><i data-lucide="settings-2"></i></button>
   <button class="tb" id="themeBtn" title="Dark / light mode"><span class="ic-moon"><i data-lucide="moon"></i></span><span class="ic-sun"><i data-lucide="sun"></i></span></button>
   <button class="tb on" id="panelBtn" title="Show / hide inputs panel"><i data-lucide="panel-right"></i></button>
@@ -377,6 +424,7 @@
   <div class="row"><span>Start at</span><input type="datetime-local" id="rwAt"></div>
   <div class="optbar" style="margin-top:8px"><button class="btn primary" id="rwGo"><i data-lucide="play"></i>Start replay</button></div>
 </div>
+<div class="float glass" id="indList" hidden></div>
 <div class="float glass" id="ordPop" hidden></div>
 <div class="float glass" id="tfbar"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gooF"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter></svg>
@@ -421,6 +469,16 @@
     <div class="optbar"><button class="btn primary" id="optRun"><i data-lucide="flask-conical"></i>Optimize</button><button class="btn" id="optStop" hidden>Stop</button></div>
   </div>
 </aside>
+
+<div class="float glass" id="pine">
+  <button id="pineFab" title="Pine editor" aria-label="Pine editor" aria-expanded="false"><i class="ic-code" data-lucide="code"></i><i class="ic-x" data-lucide="x"></i></button>
+  <div id="panePine">
+    <h4>Pine editor</h4>
+    <div class="row"><span>Name</span><input id="pnName" placeholder="from indicator()" autocomplete="off" spellcheck="false"></div>
+    <textarea id="pnSrc" spellcheck="false" placeholder="Paste a Pine strategy or indicator, or press the code icon next to a chart indicator to edit it"></textarea>
+    <div class="optbar"><button class="btn primary" id="pnApply" title="Draw it on the chart (⌘↵)"><i data-lucide="play"></i><span id="pnApplyTxt">Add to chart</span></button><button class="btn" id="pnNew" title="Start a new script">New</button></div>
+  </div>
+</div>
 
 <section class="float glass" id="tester">
   <div id="grab" title="Drag to resize"></div>
@@ -612,7 +670,12 @@ chart.subscribeCrosshairMove((p) => {
 });
 
 // ── indicator overlay: lines / boxes / labels from /api/overlay, drawn under the candles by a series primitive
-let candleTimes = [], ov = null, ovRange = null, ovReq = 0, ovTimer = null, ovBusy = false, ovAgain = false;
+let candleTimes = [], ovTimer = null;
+// chart indicators, each with its own overlay request state: { id, file, name, src (pasted / edited source, null = the file), on }
+// + runtime: ov (drawings), rng (range they cover), busy, again, req, msg, err
+let inds = LS.get('inds') ?? [];
+const saveInds = () => LS.set('inds', inds.map(({ id, file, name, src, on, inputs }) => ({ id, file, name, src, on, inputs })));
+const resetInds = () => inds.forEach((I) => { I.ov = null; I.rng = null; });
 const ovPrim = {
   attached(p) { this.update = p.requestUpdate; }, detached() {}, updateAllViews() {},
   paneViews() { return [{ zOrder: () => 'bottom', renderer: () => ({ draw: (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => drawOverlay(context, mediaSize)) }) }]; },
@@ -643,7 +706,8 @@ function timeOf(lg) {
   const i = Math.floor(lg); return T[i] + (lg - i) * (T[i + 1] - T[i]);
 }
 const visible = (c) => c && !(c.length === 9 && /00$/.test(c)); // '#RRGGBB00' = fully transparent
-function drawOverlay(ctx, { width: W, height: H }) {
+function drawOverlay(ctx, size) { for (const I of inds) if (I.on) drawInd(ctx, size, I.ov, I.rng); }
+function drawInd(ctx, { width: W, height: H }, ov, ovRange) {
   if (!ov || !candleTimes.length) return;
   // replay: the indicator answers a few candles late; anything it projected past its last bar (HTF candles, extensions)
   // is shifted by the candles printed since, so it stays right of price instead of sliding over it
@@ -697,27 +761,103 @@ function overlayInputs() {
   return out;
 }
 const OV_MAX = 31 * 86400;
-async function refreshOverlay(force) {
-  const file = $('ovSel').value;
-  $('ovSel').parentElement.classList.toggle('on', !!file);
-  const r = file && result && chart.timeScale().getVisibleRange();
-  const clear = (msg) => { ov = null; ovRange = null; ovPrim.update?.(); $('ovSel').title = msg ?? ''; };
+const refreshOverlay = (force) => inds.forEach((I) => refreshInd(I, force));
+async function refreshInd(I, force) {
+  if (!I.on || !inds.includes(I)) return; // hidden: keep its drawings for when it is shown again
+  const r = result && chart.timeScale().getVisibleRange();
+  const clear = (msg, err) => { I.ov = null; I.rng = null; I.msg = msg ?? ''; I.err = !!err; I.warn = false; I.info = ''; ovPrim.update?.(); paintInd(I); };
   if (!r) return clear();
   const cap = rp ? rpNow() + chartTf * 60 - 1 : Infinity; // replay: the indicator never sees bars after the current candle
-  if (!force && ovRange?.file === file && r.from >= ovRange.from && (rp ? ovRange.cap === cap : r.to <= ovRange.to)) return; // view already covered
+  if (!force && I.rng && r.from >= I.rng.from && (rp ? I.rng.cap === cap : r.to <= I.rng.to)) return; // view already covered
   const span = r.to - r.from;
   if (span > OV_MAX) return clear('Zoom in to ≤ 31 days to draw the indicator');
-  if (ovBusy) { ovAgain = true; return; } // one request at a time; the latest view is fetched when it lands
-  const pad = Math.min(span * 0.25, (OV_MAX - span) / 2), req = { indicator: file, from: r.from - pad, to: Math.min(r.to + pad, cap), inputs: overlayInputs(), live: !!rp, ctf: chartTf }, id = ++ovReq;
-  $('ovSel').style.opacity = .5; ovBusy = true;
+  if (I.busy) { I.again = true; return; } // one request at a time; the latest view is fetched when it lands
+  const pad = Math.min(span * 0.25, (OV_MAX - span) / 2), id = I.req = (I.req ?? 0) + 1;
+  const req = { indicator: I.file, source: I.src ?? undefined, slot: I.id, from: r.from - pad, to: Math.min(r.to + pad, cap), inputs: { ...overlayInputs(), ...I.inputs }, live: !!rp, ctf: chartTf, view: r.from };
+  I.busy = true; paintInd(I);
   try {
     const d = await api('/api/overlay', req);
-    if (id !== ovReq) return;
-    ov = d; ovRange = { file, from: req.from, to: req.to, cap }; ovPrim.update?.(); $('ovSel').title = '';
-    if (d.behind) setTimeout(() => ovRange?.cap === cap && refreshOverlay(true), 200); // still being computed ahead: ask again
-  } catch (e) { if (id === ovReq) { clear(e.message); status(e.message, true); } }
-  finally { if (id === ovReq) $('ovSel').style.opacity = 1; ovBusy = false; if (ovAgain) { ovAgain = false; refreshOverlay(true); } }
+    if (id !== I.req) return;
+    I.ov = d; I.rng = { from: req.from, to: req.to, cap }; I.err = false; ovPrim.update?.();
+    const n = d.lines.length + d.boxes.length + d.labels.length;
+    I.info = `${d.lines.length} lines · ${d.boxes.length} boxes · ${d.labels.length} labels`;
+    I.warn = !!d.late?.length;
+    I.msg = I.warn ? lateMsg(d.late, 'the view start') : n ? '' : 'Nothing drawn in this view';
+    if (d.behind) setTimeout(() => I.rng?.cap === cap && refreshInd(I, true), 200); // still being computed ahead: ask again
+  } catch (e) { if (id === I.req) { clear(e.message, true); status(`${indName(I)}: ${e.message}`, true); } }
+  finally { I.busy = false; paintInd(I); if (I.again) { I.again = false; refreshInd(I, true); } }
 }
+const lateMsg = (late, what) => late.map((x) => `${x.title} (${fmtTime(x.time)}) is after ${what}`).join(' · ');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const indName = (I) => I.name || I.file?.split('/').pop() || 'Untitled';
+const indRow = (I) => $('indList').querySelector(`[data-id="${I.id}"]`);
+function paintInd(I) { // busy / error state only, no re-render (it runs every replay candle)
+  const row = indRow(I);
+  if (!row) return;
+  row.classList.toggle('busy', !!I.busy); row.classList.toggle('err', !!I.err);
+  row.title = [I.msg, I.busy && 'Computing…', I.info, I.file || 'Pasted script'].filter(Boolean).join('\n');
+  const m = row.nextElementSibling; m.textContent = I.msg || ''; m.hidden = !I.msg; m.classList.toggle('err', !!(I.err || I.warn));
+}
+// ── per-indicator inputs (settings button): keyed by title when it is unique, so they also override the strategy's
+// same-titled time inputs (e.g. SEED SEQ); otherwise by variable name. Colour inputs are left to the script.
+async function loadIndMeta(I) {
+  try { I.meta = (await api('/api/meta', { indicator: I.file ?? undefined, source: I.src ?? undefined })).inputs; }
+  catch (e) { I.meta = []; I.msg = e.message; I.err = true; }
+  renderInds();
+}
+const indKey = (I, m) => (m.title && I.meta.filter((x) => x.title === m.title).length === 1 ? m.title : m.varId);
+function indInputsHtml(I) {
+  if (!I.meta) return '<small>Loading…</small>';
+  const groups = {};
+  for (const m of I.meta) if (m.type !== 'color') (groups[m.group || 'Inputs'] ??= []).push(m);
+  const body = Object.entries(groups).map(([g, list], gi) => `<details ${gi === 0 ? 'open' : ''}><summary>${esc(g)}</summary>${list.map((m) => {
+    const k = indKey(I, m), v = I.inputs?.[k] ?? m.defval, a = `data-k="${esc(k)}" data-t="${m.type}" aria-label="${esc(m.title || m.varId)}"`;
+    const el = m.type === 'bool' ? `<input type="checkbox" ${a} ${v ? 'checked' : ''}>`
+      : m.options ? `<select ${a}>${m.options.map((o) => `<option ${o == v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+      : m.type === 'int' || m.type === 'float' ? `<input type="number" ${a} step="${m.type === 'int' ? 1 : 'any'}" value="${v}" ${m.minval != null ? `min="${m.minval}"` : ''} ${m.maxval != null ? `max="${m.maxval}"` : ''}>`
+      : m.type === 'time' ? `<input ${a} value="${fmtTime(v)}" spellcheck="false">`
+      : `<input ${a} value="${esc(v)}">`;
+    return `<label class="r" title="${esc(m.tooltip ?? '')}"><span>${esc(m.title || m.varId)}</span>${el}</label>`;
+  }).join('')}</details>`).join('');
+  return (body || '<small>No inputs.</small>') + (I.inputs && Object.keys(I.inputs).length ? `<button class="rst" data-reset="${I.id}">Reset to defaults</button>` : '');
+}
+$('indList').addEventListener('change', (e) => {
+  const el = e.target, box = el.closest('.is'), I = box && inds.find((x) => x.id == box.dataset.id);
+  if (!I || !el.dataset.k) return;
+  const m = I.meta.find((x) => indKey(I, x) === el.dataset.k), t = el.dataset.t;
+  let v = el.type === 'checkbox' ? el.checked : el.value;
+  if (t === 'int' || t === 'float') v = +v;
+  if (t === 'time') v = parseTz(v);
+  I.inputs ??= {};
+  if (JSON.stringify(v) === JSON.stringify(m.defval)) delete I.inputs[el.dataset.k]; else I.inputs[el.dataset.k] = v;
+  saveInds(); refreshInd(I, true);
+  if (!box.querySelector('.rst')) renderInds(); // show the reset button after the first change
+});
+$('indList').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-reset]')?.dataset.reset, I = id && inds.find((x) => x.id == id);
+  if (I) { I.inputs = {}; saveInds(); renderInds(); refreshInd(I, true); }
+});
+function renderInds() {
+  $('indList').hidden = !inds.length;
+  $('indList').innerHTML = inds.map((I) => `<div class="ind${I.on ? '' : ' off'}" data-id="${I.id}"><span class="nm">${esc(indName(I))}${I.file && I.src != null ? ' •' : ''}</span><span class="sp"></span>`
+    + `<button data-a="eye" title="${I.on ? 'Hide' : 'Show'}" aria-label="${I.on ? 'Hide' : 'Show'} ${esc(indName(I))}"><i data-lucide="${I.on ? 'eye' : 'eye-off'}"></i></button>`
+    + `<button data-a="set" title="Inputs" aria-label="Inputs of ${esc(indName(I))}" aria-expanded="${!!I.setOpen}"><i data-lucide="settings"></i></button>`
+    + `<button data-a="edit" title="Edit the source in the Pine editor" aria-label="Edit ${esc(indName(I))}"><i data-lucide="code"></i></button>`
+    + `<button data-a="del" title="Remove from the chart" aria-label="Remove ${esc(indName(I))}"><i data-lucide="x"></i></button></div><div class="im" hidden></div>`
+    + (I.setOpen ? `<div class="is" data-id="${I.id}">${indInputsHtml(I)}</div>` : '')).join('');
+  lucide.createIcons();
+  inds.forEach(paintInd);
+}
+new ResizeObserver(() => document.documentElement.style.setProperty('--indH', ($('indList').offsetHeight && $('indList').offsetHeight + 6) + 'px')).observe($('indList'));
+$('indList').onclick = (e) => {
+  const b = e.target.closest('button'), I = b && inds.find((x) => x.id == b.closest('.ind')?.dataset.id);
+  if (!I) return;
+  if (b.dataset.a === 'eye') { I.on = !I.on; refreshInd(I); }
+  else if (b.dataset.a === 'set') { I.setOpen = !I.setOpen; if (I.setOpen && !I.meta) return loadIndMeta(I); }
+  else if (b.dataset.a === 'edit') return openPine(I);
+  else { inds.splice(inds.indexOf(I), 1); I.req++; if (pnEdit === I.id) { pnEdit = null; pnSync(); } }
+  saveInds(); renderInds(); ovPrim.update?.();
+};
 chart.timeScale().subscribeVisibleTimeRangeChange(() => { clearTimeout(ovTimer); ovTimer = setTimeout(refreshOverlay, 250); });
 
 // ── drawing tools: trend line / rectangle / fib retracement, kept in chart time + price so they survive zoom and tf changes.
@@ -884,7 +1024,11 @@ eqChart.panes()[2]?.setHeight(80);
 const TFS = [[1, '1m'], [5, '5m'], [15, '15m'], [30, '30m'], [60, '1h'], [240, '4h'], [1440, 'D']];
 $('tfbar').innerHTML = '<div class="gooL"><div class="bar"></div><div class="blob"></div></div>' + TFS.map(([m, l]) => `<button data-tf="${m}">${l}</button>`).join('');
 glide($('tfbar')); glide($('tabs'));
-$('ovSel').onchange = () => { ovRange = null; LS.set('overlay', $('ovSel').value); refreshOverlay(); };
+$('ovSel').onchange = () => {
+  const file = $('ovSel').value, I = { id: Date.now(), file, on: true };
+  $('ovSel').value = '';
+  inds.push(I); saveInds(); renderInds(); refreshInd(I);
+};
 // arrows come from the series markers (recolored by kind); their text is drawn by lblPrim as readable pills
 const applyMarkers = () => { markers.setMarkers(chartMarkers.map((m) => ({ ...m, text: '', color: PROPS[m.kind] ?? m.color }))); $('lblBtn').classList.toggle('on', labels); lblPrim.update?.(); };
 const lblPrim = {
@@ -986,7 +1130,7 @@ function rpApply() {
   }
   $('rpInfo').innerHTML = `${new Date(last.time * 1000).toISOString().slice(0, 16).replace('T', ' ')} · ${rp.k}/${rp.all.length}`;
   $('rpPrev').disabled = rp.k <= 1;
-  if (ov || $('ovSel').value) refreshOverlay();
+  refreshOverlay();
 }
 let rpLines = [], rpOl = [];
 function rpExitLines(open, now) {
@@ -1034,7 +1178,7 @@ async function rpEnd() {
   if (!rp) return;
   rpPlay(false);
   if (rp.manual) { man.orders = []; manOrder(0, 'End'); } else Object.assign(result, rp.full);
-  rp = null; $('replay').hidden = true; ovRange = null; manSync(); rpExitLines([], 0);
+  rp = null; $('replay').hidden = true; inds.forEach((I) => { I.rng = null; }); manSync(); rpExitLines([], 0);
   renderReport();
   try { drawChart(chartTf === result.chartTf ? result : await api('/api/chart?tf=' + chartTf)); } catch (e) { status(e.message, true); }
 }
@@ -1206,7 +1350,7 @@ $('rwGo').onclick = async () => {
   try {
     if (rp) { rpPlay(false); rp = null; }
     result = await api('/api/run', { ...formBody(), from: new Date(from).toISOString(), to: new Date(from + 60 * 864e5).toISOString(), manual: true });
-    clearSel(); ov = null; ovRange = null;
+    clearSel(); resetInds();
     rpStart();
     status(`${result.info.ticker} · manual replay from ${fmtTime(from)} · Buy / Sell, or + at the right edge for limit / stop`);
   } catch (err) { status(err.message, true); }
@@ -1276,7 +1420,11 @@ async function api(url, body) {
 function status(msg, err) { $('status').textContent = msg; $('status').className = err ? 'err' : ''; }
 
 // ── files & presets
-const stratOpts = (list) => list.map((s) => `<option value="${s}">${s.replace(/\.(pine|txt)$/i, '')}</option>`).join('');
+// strategies pasted in the Pine editor live in this browser only: name → source, option value "pasted:<name>"
+const pasted = LS.get('pasted') ?? {};
+const stratOpts = (list) => list.map((s) => `<option value="${s}">${s.replace(/\.(pine|txt)$/i, '')}</option>`).join('')
+  + Object.keys(pasted).map((n) => `<option value="pasted:${n}">${n}</option>`).join('');
+const stratBody = () => { const v = $('strategy').value; return v.startsWith('pasted:') ? { strategy: v, source: pasted[v.slice(7)] } : { strategy: v }; };
 let FILES = [];
 // one option per asset; the timeframe select (instrument popover) picks which of its files runs
 function fillTfs(keep) {
@@ -1294,10 +1442,14 @@ async function loadFiles() {
   const sd = f.data.find((d) => d.path === saved.data);
   if (sd) $('data').value = sd.asset;
   fillTfs(sd?.tf);
-  $('ovSel').innerHTML = '<option value="">No indicator</option>' + f.indicators.map((p) => `<option>${p}</option>`).join('');
-  $('ovSel').value = LS.get('overlay') ?? '';
+  $('ovSel').innerHTML = '<option value="">Add indicator</option>' + f.indicators.map((p) => `<option>${p}</option>`).join('');
+  if (!LS.get('inds')) { // first load: the single indicator the old picker had
+    const file = LS.get('overlay') ?? '';
+    inds = file ? [{ id: 1, file, on: true }] : []; saveInds();
+  }
+  renderInds();
   for (const k of ['strategy', 'from', 'to', 'symbol', 'mintick', 'pointvalue', 'tz'])
-    if (saved[k] != null && (k !== 'strategy' || f.strategies.includes(saved[k]))) $(k).value = saved[k];
+    if (saved[k] != null && (k !== 'strategy' || [...$('strategy').options].some((o) => o.value === saved[k]))) $(k).value = saved[k];
   if (!sd) $('data').onchange();
   if (!saved.from) { $('from').value = '2025-07-01'; $('to').value = '2025-08-01'; }
   await loadMeta();
@@ -1323,7 +1475,8 @@ $('data').onchange = () => {
 // ── inputs panel from the script's own input schema
 async function loadMeta() {
   try {
-    inputsMeta = (await api('/api/meta', { strategy: $('strategy').value })).inputs;
+    if (!$('strategy').value) { $('inputs').textContent = 'Paste a strategy in the Pine editor (code icon)'; return; }
+    inputsMeta = (await api('/api/meta', stratBody())).inputs;
   } catch (e) { $('inputs').textContent = e.message; return; }
   const saved = (LS.get('inputs') ?? {})[$('strategy').value] ?? {};
   const groups = {};
@@ -1369,9 +1522,9 @@ $('strategy').onchange = loadMeta;
 async function refreshStrategies() {
   const list = (await api('/api/files').catch(() => null))?.strategies;
   const el = $('strategy'), cur = el.value;
-  if (!list || list.join('\n') === [...el.options].map((o) => o.value).join('\n')) return;
+  if (!list || list.join('\n') === [...el.options].map((o) => o.value).filter((v) => !v.startsWith('pasted:')).join('\n')) return;
   el.innerHTML = stratOpts(list);
-  if (list.includes(cur)) el.value = cur; else loadMeta();
+  if (list.includes(cur) || cur.startsWith('pasted:')) el.value = cur; else loadMeta();
 }
 window.addEventListener('focus', refreshStrategies);
 $('strategy').addEventListener('pointerenter', refreshStrategies);
@@ -1385,7 +1538,7 @@ function formBody() {
   const inputs = readInputs();
   LS.set('form', form);
   const all = LS.get('inputs') ?? {}; all[form.strategy] = inputs; LS.set('inputs', all);
-  return { ...form, tf: +form.tf, mintick: +form.mintick, pointvalue: +form.pointvalue, inputs, props, chartTf };
+  return { ...form, ...stratBody(), tf: +form.tf, mintick: +form.mintick, pointvalue: +form.pointvalue, inputs, props, chartTf };
 }
 $('run').onclick = async () => {
   const body = formBody();
@@ -1395,10 +1548,11 @@ $('run').onclick = async () => {
     if (rp) { rpPlay(false); rp = null; }
     result = await api('/api/run', body);
     clearSel();
-    ov = null; ovRange = null;
+    resetInds();
     rpStart();
     const i = result.info;
-    status(`${i.ticker} · ${i.bars.toLocaleString()} bars · ${fmtTime(i.first)} → ${fmtTime(i.last)} · ${i.seconds.toFixed(1)}s`);
+    status(`${i.ticker} · ${i.bars.toLocaleString()} bars · ${fmtTime(i.first)} → ${fmtTime(i.last)} · ${i.seconds.toFixed(1)}s`
+      + (i.late?.length ? ' · ' + lateMsg(i.late, 'the backtest start') : ''), !!i.late?.length);
     stopLoader(true);
   } catch (e) { status(e.message, true); }
   finally { stopLoader(); $('run').disabled = false; }
@@ -1684,6 +1838,45 @@ $('grab').onpointerdown = (e) => {
 const setPanel = (on) => { $('panelBtn').classList.toggle('on', on); document.body.classList.toggle('nopanel', !on); LS.set('panel', on); };
 $('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; for (const x of $('tabs').children) { x.classList.toggle('on', x === b); $(x.dataset.tab).hidden = x !== b; } LS.set('tab', b.dataset.tab); };
 $('tabs').querySelector(`[data-tab="${LS.get('tab') ?? 'paneInputs'}"]`)?.click();
+// Pine editor: paste a new indicator, or edit a chart indicator's source (kept in this browser; the file on disk is not touched)
+let pnEdit = null; // id of the chart indicator being edited, null = the next Apply adds a new one
+const pnSync = () => { $('pnApplyTxt').textContent = pnEdit ? 'Update on chart' : 'Add to chart'; };
+const pineOpen = (on) => { $('pine').classList.toggle('open', on); $('pineFab').setAttribute('aria-expanded', on); if (on) $('pnSrc').focus({ preventScroll: true }); };
+$('pineFab').onclick = () => {
+  const on = !$('pine').classList.contains('open');
+  pineOpen(on);
+  // empty editor: load the newest visible chart indicator, if any
+  const I = inds.findLast((x) => x.on) ?? inds.at(-1);
+  if (on && I && !$('pnSrc').value.trim()) openPine(I);
+};
+async function openPine(I) {
+  pineOpen(true);
+  try { $('pnSrc').value = I.src ?? (await api('/api/source?indicator=' + encodeURIComponent(I.file))).source; } catch (e) { return status(e.message, true); }
+  pnEdit = I.id; $('pnName').value = I.name ?? ''; $('pnName').placeholder = indName(I); pnSync();
+}
+$('pnNew').onclick = () => { pnEdit = null; $('pnSrc').value = $('pnName').value = ''; $('pnName').placeholder = 'from indicator()'; pnSync(); $('pnSrc').focus(); };
+$('pnApply').onclick = () => {
+  const src = $('pnSrc').value;
+  if (!src.trim()) return status('Paste a Pine strategy or indicator first', true);
+  if (/\bstrategy\s*\(/.test(src)) { // a strategy: add it to the Strategy picker instead of the chart
+    const name = $('pnName').value.trim() || /\bstrategy\s*\(\s*(?:title\s*=\s*)?["']([^"']+)/.exec(src)?.[1] || 'Pasted strategy';
+    pasted[name] = src; LS.set('pasted', pasted);
+    const el = $('strategy'), keep = [...el.options].map((o) => o.value).filter((v) => !v.startsWith('pasted:'));
+    el.innerHTML = stratOpts(keep); el.value = 'pasted:' + name;
+    loadMeta();
+    return status(`Strategy "${name}" ready, press Run`);
+  }
+  let I = inds.find((x) => x.id === pnEdit);
+  if (!I) { inds.push((I = { id: Date.now(), file: null })); pnEdit = I.id; }
+  const name = $('pnName').value.trim() || (I.file ? null : /\bindicator\s*\(\s*(?:title\s*=\s*)?["']([^"']+)/.exec(src)?.[1] ?? 'Pasted');
+  Object.assign(I, { name, src, on: true, ov: null, rng: null, req: (I.req ?? 0) + 1 });
+  saveInds(); renderInds(); pnSync(); ovPrim.update?.();
+  if (result) refreshInd(I, true); else status('Run a backtest to draw the indicator');
+};
+$('pnSrc').onkeydown = (e) => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); $('pnApply').click(); }
+  else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '    '); } // keeps undo
+};
 $('instBtn').onclick = (e) => { e.stopPropagation(); $('instPop').hidden = !$('instPop').hidden; $('instBtn').classList.toggle('on', !$('instPop').hidden); };
 addEventListener('pointerdown', (e) => { if (!$('propPop').hidden && !e.target.closest('#propPop')) $('propPop').hidden = true; if (!$('instPop').hidden && !e.target.closest('#instPop, #instBtn')) { $('instPop').hidden = true; $('instBtn').classList.remove('on'); } });
 

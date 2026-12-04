@@ -14,6 +14,7 @@ import { appendBar, drawingCount, drawingsOf, loadCsv, openScript, runBacktest, 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(process.env.BT_ROOT ?? HERE);
 const STRAT_DIR = join(HERE, 'strategies');
+const PUBLIC = process.env.PUBLIC === '1'; // shared site: hide ./strategies, visitors paste their own
 const PORT = +(process.argv[2] ?? 8787);
 const CHART_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const MAX_CHART_BARS = 300_000;
@@ -54,7 +55,7 @@ function listFiles() {
     const best = new Map();
     for (const d of data) { const k = d.asset + '|' + d.tf; if (!best.has(k) || best.get(k).mb < d.mb) best.set(k, d); }
     data.splice(0, data.length, ...best.values());
-    for (const n of readdirSync(STRAT_DIR)) if (/\.(pine|txt)$/i.test(n)) try { if (/\bstrategy\s*\(/.test(head(join(STRAT_DIR, n)))) strategies.push(n); } catch {}
+    if (!PUBLIC) for (const n of readdirSync(STRAT_DIR)) if (/\.(pine|txt)$/i.test(n)) try { if (/\bstrategy\s*\(/.test(head(join(STRAT_DIR, n)))) strategies.push(n); } catch {}
     return { root: ROOT, strategies: strategies.sort(), indicators: indicators.sort(), data: data.sort((a, b) => a.path.localeCompare(b.path)) };
 }
 
@@ -184,7 +185,7 @@ async function handleRun(body) {
     stats['avg trade'] = trades.length ? s.netprofit / trades.length : NaN;
     stats['commission paid'] = trades.reduce((a, t) => a + t.commission, 0);
     return {
-        info: { bars: bars.length, first: bars[0].openTime, last: bars.at(-1).openTime, seconds: (Date.now() - t0) / 1000, ticker: bars.at(-1).sym, initial_capital: s.initial_capital },
+        info: { bars: bars.length, first: bars[0].openTime, last: bars.at(-1).openTime, seconds: (Date.now() - t0) / 1000, ticker: bars.at(-1).sym, initial_capital: s.initial_capital, late: lateInputs(source, body.inputs, (t) => t > bars[0].openTime) },
         stats, trades, exits: log.done(), ...chartData(lastRun, body.chartTf),
     };
 }
@@ -218,16 +219,26 @@ function exitLog() {
 // pool runs this over the next stretch of bars while the replay plays and requests are answered from that cache; an
 // answer can be for a slightly earlier candle (`behind`, the client shifts it and asks again). A cold miss runs here.
 const OV_CHUNK_MIN = 12 * 60, OV_AHEAD = 3, OV_POOL = Math.max(1, Math.min(3, availableParallelism() - 2)); // jobs of 12 h of bars, 36 h ahead
-let ovSess = null, ovAhead = null, runSeq = 0;
+// one session + prefetch pool per chart indicator (slot); a slot nobody asked about for 10 s is dropped with its workers
+// ponytail: OV_POOL workers per indicator in replay, share one pool if several indicators replay at once
+const ovSess = new Map(), ovAhead = new Map();
+let runSeq = 0;
 const ovChunk = () => Math.max(24, Math.round(OV_CHUNK_MIN / lastRun.tf));
-
-function prefetch(key, src, opts, i0, i1, ctfMs) {
-    const { bars, tf } = lastRun, shift = tzShifter(lastRun.tz), CH = ovChunk(), end = Math.min(bars.length, i1 - 1 + CH * OV_AHEAD);
-    if (ovAhead?.key !== key) {
-        ovAhead?.pool.forEach((p) => p.w.terminate());
-        ovAhead = { key, out: new Map(), jobs: [], pool: [], seq: 0 };
+function ovPrune(slot) {
+    const now = Date.now();
+    for (const m of [ovSess, ovAhead]) {
+        if (m.has(slot)) m.get(slot).used = now;
+        for (const [k, o] of m) if (now - o.used > 10_000) { o.pool?.forEach((p) => p.w.terminate()); m.delete(k); }
     }
-    const a = ovAhead;
+}
+
+function prefetch(slot, key, src, opts, i0, i1, ctfMs) {
+    const { bars, tf } = lastRun, shift = tzShifter(lastRun.tz), CH = ovChunk(), end = Math.min(bars.length, i1 - 1 + CH * OV_AHEAD);
+    if (ovAhead.get(slot)?.key !== key) {
+        ovAhead.get(slot)?.pool.forEach((p) => p.w.terminate());
+        ovAhead.set(slot, { key, out: new Map(), jobs: [], pool: [], seq: 0, used: Date.now() });
+    }
+    const a = ovAhead.get(slot);
     for (const k of a.out.keys()) if (k < i1 - CH || k > end + CH + 1) a.out.delete(k); // jobs run up to CH past `end`
     // a job [s, e) posts the drawings as of every bar k in it (key k + 1). Cancel what the replay passed or what starts
     // too late in history for this view, then queue the stretches of [i1 - 1, end) nobody covers.
@@ -260,7 +271,7 @@ function prefetch(key, src, opts, i0, i1, ctfMs) {
         const p = { ctl, w: new Worker(new URL('./ov-worker.mjs', import.meta.url), { workerData: { ctl }, resourceLimits: { maxOldGenerationSizeMb: 256 } }) };
         p.w.on('message', (m) => {
             const j = p.job;
-            if (ovAhead !== a || !j) return;
+            if (ovAhead.get(slot) !== a || !j) return;
             if (m.error) console.error('overlay prefetch:', m.error);
             if (m.d && !j.dead) a.out.set(j.w0 + m.i + 1, { i0: j.w0, d: m.d });
             if (m.done) { j.done = true; j.p = null; pump(p); }
@@ -276,31 +287,39 @@ function prefetch(key, src, opts, i0, i1, ctfMs) {
     for (const p of a.pool) if (!p.job) pump(p);
 }
 
+// time inputs the script uses (e.g. SEED SEQ, matched by title) set later than the start: nothing to work with before them
+const lateInputs = (src, inputs, isLate) => Object.entries(inputs ?? {})
+    .filter(([k, v]) => typeof v === 'number' && v > 1e12 && isLate(v) && src.includes(k)).map(([title, time]) => ({ title, time }));
+
 async function overlay(body) {
     if (!lastRun) throw new Error('run a backtest first');
-    const src = readFileSync(safePath(body.indicator, 'indicator'), 'utf8').replace(/\btimenow\b/g, 'last_bar_time');
+    // body.source: a script pasted / edited in the app's Pine tab, else the indicator file
+    const src = (body.source ?? readFileSync(safePath(body.indicator, 'indicator'), 'utf8')).replace(/\btimenow\b/g, 'last_bar_time');
+    const slot = String(body.slot ?? body.indicator);
+    ovPrune(slot);
     const fromMs = body.from * 1000, toMs = body.to * 1000;
     if (toMs - fromMs > OVERLAY_MAX_SPAN_MS) throw new Error('zoom in (≤ 31 days visible) to draw the indicator');
     const { bars, tf, tz } = lastRun, shift = tzShifter(tz);
     const first = (pred) => { let lo = 0, hi = bars.length; while (lo < hi) { const m = (lo + hi) >> 1; if (pred(bars[m])) hi = m; else lo = m + 1; } return lo; };
     const i0 = first((b) => shift(b.openTime) >= fromMs - OVERLAY_LOOKBACK_MS), i1 = first((b) => shift(b.openTime) > toMs);
-    if (i1 - i0 < 2) return { lines: [], boxes: [], labels: [] };
+    const late = lateInputs(src, body.inputs, (t) => shift(t) > (body.view ?? body.from) * 1000); // view: start of the visible range
+    if (i1 - i0 < 2) return { lines: [], boxes: [], labels: [], late };
     const opts = { ...lastRun.opts, props: {}, inputs: body.inputs ?? {} }, key = JSON.stringify([lastRun.seq, src, opts.inputs, body.ctf]);
     let d, behind = 0;
     if (body.live) { // newest prefetched state at or before i1; the client shifts it by `behind` bars and asks again
-        prefetch(key, src, opts, i0, i1, (body.ctf || +tf) * 60_000);
-        for (; behind < ovChunk() && !d; behind++) { const hit = ovAhead.out.get(i1 - behind); if (hit && hit.i0 <= i0) d = hit.d; }
+        prefetch(slot, key, src, opts, i0, i1, (body.ctf || +tf) * 60_000);
+        for (; behind < ovChunk() && !d; behind++) { const hit = ovAhead.get(slot).out.get(i1 - behind); if (hit && hit.i0 <= i0) d = hit.d; }
         behind = d ? behind - 1 : 0;
     }
     if (!d) {
-        let s = ovSess;
+        let s = ovSess.get(slot);
         const reuse = body.live && s?.key === key && s.i0 <= i0 && s.i1 <= i1 && i1 - s.i1 <= 24;
         if (reuse) while (s.i1 < i1) {
             const n = drawingCount(s.ctx);
             await appendBar(s, bars[s.i1++]);
             if (drawingCount(s.ctx) !== n) { s.i1 = -1; break; } // rollover code ran: start over below
         }
-        if (!reuse || s.i1 !== i1) s = ovSess = { key, i0, i1, ...(await openScript(src, bars.slice(i0, i1), opts)) };
+        if (!reuse || s.i1 !== i1) ovSess.set(slot, (s = { key, i0, i1, used: Date.now(), ...(await openScript(src, bars.slice(i0, i1), opts)) }));
         d = drawingsOf(s, +tf * 60_000);
     }
     const T = (ms) => shift(ms) / 1000;
@@ -308,7 +327,7 @@ async function overlay(body) {
         lines: d.lines.map((l) => ({ ...l, x1: T(l.x1), x2: T(l.x2) })),
         boxes: d.boxes.map((b) => ({ ...b, x1: T(b.x1), x2: T(b.x2) })),
         labels: d.labels.map((l) => ({ ...l, x: T(l.x) })),
-        behind,
+        behind, late,
     };
 }
 
@@ -347,7 +366,7 @@ async function optimize(body) {
 const status = () => job && { running: job.running, total: job.total, done: job.done, workers: job.workers, errors: job.errors, lastError: job.lastError, params: job.params, seconds: ((job.ended ?? Date.now()) - job.started) / 1000, results: job.results };
 
 function meta(body) {
-    const source = body.source ?? readFileSync(safePath(body.strategy, 'strategy'), 'utf8');
+    const source = body.source ?? readFileSync(body.indicator ? safePath(body.indicator, 'indicator') : safePath(body.strategy, 'strategy'), 'utf8');
     const ind = new Indicator(source);
     return { inputs: ind.getInputsMeta() };
 }
@@ -361,12 +380,26 @@ const readBody = (req) => new Promise((ok, fail) => {
     req.on('data', (c) => (s += c)).on('end', () => { try { ok(s ? JSON.parse(s) : {}); } catch (e) { fail(e); } });
 });
 
+// PineTS rejects some script errors (e.g. request.security on another timeframe) from a promise nobody awaits: log, keep serving
+process.on('unhandledRejection', (e) => console.error('script error:', e?.message ?? e));
 createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     try {
         if (url.pathname === '/') {
             res.writeHead(200, { 'content-type': 'text/html' });
+            return res.end(readFileSync(join(HERE, 'landing.html')));
+        }
+        if (url.pathname === '/app') {
+            res.writeHead(200, { 'content-type': 'text/html' });
             return res.end(readFileSync(join(HERE, 'index.html')));
+        }
+        if (url.pathname === '/flying-button.js') {
+            res.writeHead(200, { 'content-type': 'text/javascript' });
+            return res.end(readFileSync(join(HERE, 'flying-button.js')));
+        }
+        if (url.pathname === '/art/candles.html') {
+            res.writeHead(200, { 'content-type': 'text/html' });
+            return res.end(readFileSync(join(HERE, 'art/candles.html')));
         }
         if (url.pathname === '/lwc.js') {
             res.writeHead(200, { 'content-type': 'text/javascript' });
@@ -377,6 +410,7 @@ createServer(async (req, res) => {
             return res.end(readFileSync(join(HERE, 'node_modules/lucide/dist/umd/lucide.min.js')));
         }
         if (url.pathname === '/api/files') return json(res, 200, listFiles());
+        if (url.pathname === '/api/source') return json(res, 200, { source: readFileSync(safePath(url.searchParams.get('indicator'), 'indicator'), 'utf8') });
         if (req.method === 'POST' && url.pathname === '/api/meta') return json(res, 200, meta(await readBody(req)));
         if (req.method === 'POST' && url.pathname === '/api/run') return json(res, 200, await handleRun(await readBody(req)));
         if (req.method === 'POST' && url.pathname === '/api/overlay') return json(res, 200, await overlay(await readBody(req)));
@@ -392,4 +426,4 @@ createServer(async (req, res) => {
         console.error(e.message);
         json(res, 400, { error: String(e.message ?? e).slice(0, 2000) });
     }
-}).listen(PORT, '127.0.0.1', () => console.log(`backtest UI → http://127.0.0.1:${PORT}  (files under ${ROOT})`));
+}).listen(PORT, '127.0.0.1', () => console.log(`backtest UI → http://127.0.0.1:${PORT}/app  (files under ${ROOT})`));

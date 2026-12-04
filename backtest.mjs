@@ -88,13 +88,17 @@ export async function runScript(source, bars, opts) {
 
 // Same, but also hands back the PineTS instance so the caller can append bars to the run (see server.mjs overlay).
 // onBar(ctx, barOpenTime) runs after every bar (the run then steps one bar at a time).
-export async function openScript(source, bars, { tf = '1', mintick = 0.01, pointvalue = 1, tz = 'America/New_York', ticker, inputs = {}, props = {}, onBar } = {}) {
+// htf: { '60': bars, ... } extra timeframes for request.security (e.g. resampled from the chart bars).
+export async function openScript(source, bars, { tf = '1', mintick = 0.01, pointvalue = 1, tz = 'America/New_York', ticker, inputs = {}, props = {}, onBar, htf = {} } = {}) {
     ticker ??= bars.at(-1)?.sym || 'CSV';
+    // PineTS drops a provider error into a promise nobody awaits and pt.run never settles: fail the run from here instead
+    let fail; const failed = new Promise((_, rej) => (fail = rej));
     // Minimal provider (not a raw array) so syminfo.mintick / timezone reach the script.
     const provider = {
         configure() {},
         async getMarketData(_t, reqTf) {
-            if (reqTf !== tf) throw new Error(`request.security(${reqTf}) not supported: CSV has only tf=${tf}`);
+            if (reqTf !== tf && htf[reqTf]) return htf[reqTf].slice();
+            if (reqTf !== tf) { const e = new Error(`request.security(${reqTf}) not supported: CSV has only tf=${tf}`); fail(e); throw e; }
             return bars.slice(); // a copy: openScript callers append to the run
         },
         async getSymbolInfo() {
@@ -108,7 +112,7 @@ export async function openScript(source, bars, { tf = '1', mintick = 0.01, point
         const step = pt._executeIterations.bind(pt);
         pt._executeIterations = async (c, code, from, to) => { for (let a = from; a < to; a++) { await step(c, code, a, a + 1); onBar(c, pt.data[a].openTime); } };
     }
-    return { pt, ctx: await pt.run(ind) };
+    return { pt, ctx: await Promise.race([pt.run(ind), failed]) };
 }
 
 // Feed one more closed bar to a run from openScript (no rollback: bars must arrive in order and never change).

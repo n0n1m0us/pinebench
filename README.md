@@ -31,6 +31,7 @@ Everything runs on your machine. Your CSV bars and Pine script go into the PineT
 - **Futures-aware.** Multi-contract files are rolled to the front month per day (highest volume); calendar spreads are dropped. Tick size and point value presets for NQ/MNQ, ES/MES, CL, GC, YM, RTY.
 - **Report.** Net profit, drawdown, profit factor, Sharpe/Sortino, equity/drawdown chart, P&L distribution, Long/Short split, monthly heatmap, full trade list. Click a trade to jump to it on the chart.
 - **Replay.** Step through bars with any Pine *indicator* overlaid as it looked at that moment, with open-trade TP/SL lines.
+- **Pine editor.** Paste or edit an indicator or strategy right in the app (Cmd/Ctrl+Enter adds it to the chart). Stack several indicators, each with its own inputs, show/hide toggle and source edit. Pasted scripts stay in your browser.
 - **Manual trading.** Buy or sell on the replay, drag SL/TP on the chart, flip or close at market.
 - **Optimizer.** Start/step/stop ranges per input, grid search across all CPU cores, with live progress and a sortable results table.
 
@@ -39,10 +40,10 @@ Everything runs on your machine. Your CSV bars and Pine script go into the PineT
 Requires Node 20+.
 
 ```bash
-git clone <this repo> && cd pinebench
+git clone https://github.com/n0n1m0us/pinebench.git && cd pinebench
 npm install
 # put CSVs in ./data, strategies in ./strategies
-npm start              # → http://127.0.0.1:8787
+npm start              # → http://127.0.0.1:8787/app
 ```
 
 A sample strategy (`strategies/example-sma-cross.pine`) and one month of BTCUSDT 1m bars (`data/sample/`, from [Binance public data](https://data.binance.vision)) are included, so you can run a backtest right away. Add your own CSVs to `data/` for anything else.
@@ -50,15 +51,6 @@ A sample strategy (`strategies/example-sma-cross.pine`) and one month of BTCUSDT
 - Port: `node server.mjs 9000`
 - Data/indicators somewhere else: `BT_ROOT=/path/to/folder npm start` (scanned two levels deep for `.csv` files and Pine `indicator()` scripts).
 - Self-check: `npm test`
-
-## Data
-
-Any CSV with a time column and OHLC (column order doesn't matter):
-
-```
-ts_event,open,high,low,close,volume,symbol
-2026-10-07T13:30:00Z,25001.25,25010.00,24998.50,25007.75,812,MNQZ6
-```
 
 ## License
 
