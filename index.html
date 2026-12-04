@@ -1422,8 +1422,8 @@ function status(msg, err) { $('status').textContent = msg; $('status').className
 // ── files & presets
 // strategies pasted in the Pine editor live in this browser only: name → source, option value "pasted:<name>"
 const pasted = LS.get('pasted') ?? {};
-const stratOpts = (list) => list.map((s) => `<option value="${s}">${s.replace(/\.(pine|txt)$/i, '')}</option>`).join('')
-  + Object.keys(pasted).map((n) => `<option value="pasted:${n}">${n}</option>`).join('');
+const stratOpts = (list) => list.map((s) => `<option value="${esc(s)}">${esc(s.replace(/\.(pine|txt)$/i, ''))}</option>`).join('')
+  + Object.keys(pasted).map((n) => `<option value="pasted:${esc(n)}">${esc(n)}</option>`).join('');
 const stratBody = () => { const v = $('strategy').value; return v.startsWith('pasted:') ? { strategy: v, source: pasted[v.slice(7)] } : { strategy: v }; };
 let FILES = [];
 // one option per asset; the timeframe select (instrument popover) picks which of its files runs
@@ -1442,7 +1442,7 @@ async function loadFiles() {
   const sd = f.data.find((d) => d.path === saved.data);
   if (sd) $('data').value = sd.asset;
   fillTfs(sd?.tf);
-  $('ovSel').innerHTML = '<option value="">Add indicator</option>' + f.indicators.map((p) => `<option>${p}</option>`).join('');
+  $('ovSel').innerHTML = '<option value="">Add indicator</option>' + f.indicators.map((p) => `<option>${esc(p)}</option>`).join('');
   if (!LS.get('inds')) { // first load: the single indicator the old picker had
     const file = LS.get('overlay') ?? '';
     inds = file ? [{ id: 1, file, on: true }] : []; saveInds();

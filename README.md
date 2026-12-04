@@ -52,6 +52,14 @@ A sample strategy (`strategies/example-sma-cross.pine`) and one month of BTCUSDT
 - Data/indicators somewhere else: `BT_ROOT=/path/to/folder npm start` (scanned two levels deep for `.csv` files and Pine `indicator()` scripts).
 - Self-check: `npm test`
 
+## Security
+
+Pine scripts run as JavaScript inside the Pinebench process, with your user's permissions. Only run strategies and indicators you trust, the same as any code you download. The server listens on `127.0.0.1` only and refuses requests from other websites, so a page in your browser can't send it scripts.
+
+## Contributing
+
+Pinebench is open to anyone who wants to make it better. Bug reports, Pine scripts that break it, fixes and new features are all welcome: open an [issue](https://github.com/n0n1m0us/pinebench/issues) or send a pull request. Run `npm test` before you push.
+
 ## License
 
 [AGPL-3.0-only](LICENSE), the same as PineTS. If you run a modified version as a network service, you must offer its source to its users.

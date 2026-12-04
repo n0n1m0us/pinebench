@@ -14,8 +14,11 @@ import { appendBar, drawingCount, drawingsOf, loadCsv, openScript, runBacktest, 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(process.env.BT_ROOT ?? HERE);
 const STRAT_DIR = join(HERE, 'strategies');
-const PUBLIC = process.env.PUBLIC === '1'; // shared site: hide ./strategies, visitors paste their own
 const PORT = +(process.argv[2] ?? 8787);
+// Pine sources run as JavaScript in this process, so only this machine's own tabs may talk to the server: the Host check
+// stops DNS rebinding, the Origin check stops other websites from POSTing scripts here (CSRF).
+const LOCAL = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+const allowed = ({ host, origin }) => LOCAL.has(host) && (!origin || LOCAL.has(origin.replace(/^http:\/\//, '')));
 const CHART_TFS = [1, 5, 15, 30, 60, 240, 1440];
 const MAX_CHART_BARS = 300_000;
 const DEFAULT_PROPS = { initial_capital: 10_000_000 }; // big enough that 100% margin never blocks entries
@@ -55,7 +58,7 @@ function listFiles() {
     const best = new Map();
     for (const d of data) { const k = d.asset + '|' + d.tf; if (!best.has(k) || best.get(k).mb < d.mb) best.set(k, d); }
     data.splice(0, data.length, ...best.values());
-    if (!PUBLIC) for (const n of readdirSync(STRAT_DIR)) if (/\.(pine|txt)$/i.test(n)) try { if (/\bstrategy\s*\(/.test(head(join(STRAT_DIR, n)))) strategies.push(n); } catch {}
+    for (const n of readdirSync(STRAT_DIR)) if (/\.(pine|txt)$/i.test(n)) try { if (/\bstrategy\s*\(/.test(head(join(STRAT_DIR, n)))) strategies.push(n); } catch {}
     return { root: ROOT, strategies: strategies.sort(), indicators: indicators.sort(), data: data.sort((a, b) => a.path.localeCompare(b.path)) };
 }
 
@@ -384,6 +387,7 @@ const readBody = (req) => new Promise((ok, fail) => {
 process.on('unhandledRejection', (e) => console.error('script error:', e?.message ?? e));
 createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (!allowed(req.headers)) return json(res, 403, { error: 'forbidden: open the app at http://127.0.0.1:' + PORT });
     try {
         if (url.pathname === '/') {
             res.writeHead(200, { 'content-type': 'text/html' });
